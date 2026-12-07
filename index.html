@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boule de Noël</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #0d9488;
+            --accent-hover: #0f766e;
+        }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            overflow: hidden;
+        }
+        .macos-wallpaper {
+            background-color: #eef2f9;
+        }
+        body:not(.theme-light) .macos-wallpaper,
+        body:not(.theme-light) {
+            background-color: #070b14;
+        }
+        body.theme-light {
+            background-color: #eef2f9;
+        }
+
+        @keyframes waveFloat1 {
+            0%, 100% { transform: translate3d(-12%, -8%, 0) rotate(0deg) scale(1); }
+            33% { transform: translate3d(24%, 14%, 0) rotate(22deg) scale(1.18); }
+            66% { transform: translate3d(6%, 26%, 0) rotate(-14deg) scale(0.94); }
+        }
+        @keyframes waveFloat2 {
+            0%, 100% { transform: translate3d(10%, 8%, 0) rotate(0deg) scale(1.08); }
+            33% { transform: translate3d(-26%, -12%, 0) rotate(-25deg) scale(0.92); }
+            66% { transform: translate3d(-10%, 22%, 0) rotate(18deg) scale(1.15); }
+        }
+        @keyframes waveFloat3 {
+            0%, 100% { transform: translate3d(-10%, 10%, 0) rotate(-8deg) scale(1); }
+            50% { transform: translate3d(22%, -24%, 0) rotate(24deg) scale(1.2); }
+        }
+        .bg-wave-layer {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .bg-wave {
+            position: absolute;
+            border-radius: 42% 58% 63% 37% / 45% 38% 62% 55%;
+            filter: blur(55px);
+            will-change: transform;
+        }
+        .bg-wave-1 {
+            top: -12%;
+            left: -8%;
+            width: 56vw;
+            height: 56vw;
+            min-width: 380px;
+            min-height: 380px;
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.46), rgba(20, 184, 166, 0.42));
+            animation: waveFloat1 11s ease-in-out infinite;
+        }
+        .bg-wave-2 {
+            top: 12%;
+            right: -10%;
+            width: 60vw;
+            height: 52vw;
+            min-width: 400px;
+            min-height: 360px;
+            background: linear-gradient(225deg, rgba(225, 29, 72, 0.36), rgba(245, 158, 11, 0.38));
+            animation: waveFloat2 13s ease-in-out infinite;
+        }
+        .bg-wave-3 {
+            bottom: -16%;
+            left: 12%;
+            width: 64vw;
+            height: 48vw;
+            min-width: 420px;
+            min-height: 340px;
+            background: linear-gradient(45deg, rgba(13, 148, 136, 0.44), rgba(79, 70, 229, 0.42));
+            animation: waveFloat3 15s ease-in-out infinite;
+        }
+        body.theme-light .bg-wave-1 {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.58), rgba(20, 184, 166, 0.52));
+        }
+        body.theme-light .bg-wave-2 {
+            background: linear-gradient(225deg, rgba(244, 63, 94, 0.42), rgba(251, 191, 36, 0.48));
+        }
+        body.theme-light .bg-wave-3 {
+            background: linear-gradient(45deg, rgba(16, 185, 129, 0.52), rgba(99, 102, 241, 0.48));
+        }
+
+        .liquid-glass {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.58) 0%, rgba(15, 23, 42, 0.40) 100%);
+            backdrop-filter: blur(38px) saturate(205%) contrast(108%);
+            -webkit-backdrop-filter: blur(38px) saturate(205%) contrast(108%);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow:
+                0 20px 44px -8px rgba(0, 0, 0, 0.55),
+                inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.28),
+                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        body.theme-light .liquid-glass {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.38) 100%);
+            backdrop-filter: blur(36px) saturate(210%) contrast(106%);
+            -webkit-backdrop-filter: blur(36px) saturate(210%) contrast(106%);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                0 16px 40px -8px rgba(15, 23, 42, 0.12),
+                inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.95),
+                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .liquid-glass-subtle {
+            background: linear-gradient(160deg, rgba(51, 65, 85, 0.44) 0%, rgba(15, 23, 42, 0.30) 100%);
+            backdrop-filter: blur(28px) saturate(195%);
+            -webkit-backdrop-filter: blur(28px) saturate(195%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                0 8px 24px -4px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.20);
+        }
+        body.theme-light .liquid-glass-subtle {
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.28) 100%);
+            backdrop-filter: blur(28px) saturate(195%);
+            -webkit-backdrop-filter: blur(28px) saturate(195%);
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            box-shadow:
+                0 6px 20px -4px rgba(15, 23, 42, 0.06),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+        }
+
+        .liquid-pill {
+            background: linear-gradient(180deg, rgba(51, 65, 85, 0.62) 0%, rgba(30, 41, 59, 0.42) 100%);
+            backdrop-filter: blur(22px) saturate(190%);
+            -webkit-backdrop-filter: blur(22px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow:
+                0 6px 16px rgba(0, 0, 0, 0.32),
+                inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        }
+        body.theme-light .liquid-pill {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.48) 100%);
+            backdrop-filter: blur(22px) saturate(190%);
+            -webkit-backdrop-filter: blur(22px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                0 4px 12px rgba(15, 23, 42, 0.07),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        }
+
+        .liquid-input {
+            background-color: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+        }
+        body.theme-light .liquid-input {
+            background-color: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            color: #0f172a;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+
+        input[type="range"] {
+            accent-color: #14b8a6;
+            cursor: pointer;
+        }
+        .accordion-content {
+            display: none;
+        }
+        .accordion-content.open {
+            display: block;
+        }
+        .accordion-arrow {
+            transition: transform 0.2s ease;
+        }
+        .accordion-arrow.open {
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body class="macos-wallpaper text-slate-900 dark:text-slate-50 flex flex-col md:flex-row h-screen w-screen overflow-hidden select-none p-2.5 sm:p-3.5 gap-3 transition-colors duration-300 relative">
+
+    <!-- Arrière-plan de vagues floues animées -->
+    <div class="bg-wave-layer" aria-hidden="true">
+        <div class="bg-wave bg-wave-1"></div>
+        <div class="bg-wave bg-wave-2"></div>
+        <div class="bg-wave bg-wave-3"></div>
+    </div>
+
+    <!-- PANNEAU LATÉRAL DE CONTRÔLE -->
+    <aside class="relative z-10 w-full md:w-[390px] lg:w-[420px] h-[52vh] md:h-full liquid-glass rounded-3xl flex flex-col overflow-hidden shrink-0">
+        
+        <!-- En-tête -->
+        <div class="p-4 border-b border-slate-400/20 flex flex-col gap-3 shrink-0">
+            <div class="min-w-0">
+                <h1 id="app-title" class="font-bold text-base leading-tight tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                    Boule de Noël
+                </h1>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btn-help" class="liquid-pill px-3 py-2 rounded-full hover:bg-white/80 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-100 transition flex items-center justify-center gap-1.5 text-xs font-semibold" title="Aide">
+                    <svg class="w-4 h-4 text-sky-600 dark:text-sky-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span id="lbl-help-btn">Aide</span>
+                </button>
+                <button id="btn-prefs" class="liquid-pill px-3 py-2 rounded-full hover:bg-white/80 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-100 transition flex items-center justify-center gap-1.5 text-xs font-semibold" title="Préférences">
+                    <svg class="w-4 h-4 text-teal-600 dark:text-teal-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span id="lbl-prefs-btn">Préférences</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Contenu défilant des paramètres -->
+        <div class="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+
+            <!-- 1. DIMENSIONS -->
+            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
+                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-1">
+                    <span id="sec1-title">1. Dimensions (MM)</span>
+                    <svg class="accordion-arrow open w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div id="sec-1" class="accordion-content open px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-diameter" class="text-slate-600 dark:text-slate-300">Diamètre extérieur</span>
+                            <span id="val-diameter" class="font-mono font-bold text-teal-700 dark:text-teal-300">72.0 mm</span>
+                        </div>
+                        <input id="inp-diameter" type="range" min="40" max="150" step="1" value="72" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-height" class="text-slate-600 dark:text-slate-300">Hauteur du corps</span>
+                            <span id="val-height" class="font-mono font-bold text-teal-700 dark:text-teal-300">68.5 mm</span>
+                        </div>
+                        <input id="inp-height" type="range" min="40" max="160" step="0.5" value="68.5" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-flat-base" class="text-slate-600 dark:text-slate-300">Base plate (sans support)</span>
+                            <span id="val-flat-base" class="font-mono font-bold text-teal-700 dark:text-teal-300">20.0 mm</span>
+                        </div>
+                        <input id="inp-flat-base" type="range" min="10" max="50" step="1" value="20" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-icicle-drop" class="text-slate-600 dark:text-slate-300">Pointe glaçon (étirement bas)</span>
+                            <span id="val-icicle-drop" class="font-mono font-bold text-sky-600 dark:text-sky-300">0.0 mm</span>
+                        </div>
+                        <input id="inp-icicle-drop" type="range" min="0" max="90" step="1" value="0" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. TEXTURES & RELIEFS -->
+            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
+                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-2">
+                    <span id="sec2-title">2. Motifs & reliefs</span>
+                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div id="sec-2" class="accordion-content px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
+                    <div>
+                        <label id="lbl-tex-type" class="block text-xs text-slate-600 dark:text-slate-300 mb-1">Style de relief</label>
+                        <select id="inp-tex-type" class="w-full p-2 rounded-xl liquid-input text-xs font-medium focus:outline-none focus:border-teal-500">
+                            <option value="smooth" selected>Lisse</option>
+                            <option value="ribs">Côtes verticales (Gadroons)</option>
+                            <option value="twist">Torsade hélicoïdale</option>
+                            <option value="diamond">Diamant / Facettes</option>
+                            <option value="waves">Ondes horizontales</option>
+                        </select>
+                    </div>
+                    <div id="tex-params-wrap" class="hidden space-y-3">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span id="lbl-tex-count" class="text-slate-600 dark:text-slate-300">Nombre de motifs</span>
+                                <span id="val-tex-count" class="font-mono font-bold text-teal-700 dark:text-teal-300">18</span>
+                            </div>
+                            <input id="inp-tex-count" type="range" min="6" max="48" step="2" value="18" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span id="lbl-tex-depth" class="text-slate-600 dark:text-slate-300">Profondeur du relief</span>
+                                <span id="val-tex-depth" class="font-mono font-bold text-teal-700 dark:text-teal-300">1.2 mm</span>
+                            </div>
+                            <input id="inp-tex-depth" type="range" min="0.2" max="3.5" step="0.1" value="1.2" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                        <div id="tex-twist-wrap" class="hidden">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span id="lbl-tex-twist" class="text-slate-600 dark:text-slate-300">Angle de torsade</span>
+                                <span id="val-tex-twist" class="font-mono font-bold text-teal-700 dark:text-teal-300">180°</span>
+                            </div>
+                            <input id="inp-tex-twist" type="range" min="-720" max="720" step="15" value="180" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. COULEURS & FILETAGE D'ASSEMBLAGE (2 PARTIES) -->
+            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
+                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-3">
+                    <span id="sec3-title">3. Couleurs & filetage (2 parties)</span>
+                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div id="sec-3" class="accordion-content px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
+                    <div class="p-3 rounded-2xl bg-white/40 dark:bg-slate-950/35 border border-white/50 dark:border-white/10 space-y-2.5">
+                        <div>
+                            <div class="text-xs font-bold text-slate-900 dark:text-white">Boule vissable en 2 parties</div>
+                            <div class="text-[11px] text-slate-600 dark:text-slate-300">Filetage central sans support • 2 couleurs</div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <div class="flex items-center justify-between bg-white/40 dark:bg-slate-900/40 px-2.5 py-1.5 rounded-xl">
+                                <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Partie 1 (Bas)</span>
+                                <input id="inp-color-bot" type="color" value="#e11d48" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                            </div>
+                            <div class="flex items-center justify-between bg-white/40 dark:bg-slate-900/40 px-2.5 py-1.5 rounded-xl">
+                                <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Partie 2 (Haut)</span>
+                                <input id="inp-color-top" type="color" value="#e11d48" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-1 p-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-white/50 dark:border-white/10 text-[11px] font-semibold">
+                            <button id="btn-split-closed" type="button" class="py-1.5 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition">Fermées (Vissées)</button>
+                            <button id="btn-split-exploded" type="button" class="py-1.5 rounded-full transition text-slate-700 dark:text-slate-200">Séparées (Éclaté)</button>
+                        </div>
+                    </div>
+
+                    <!-- Paramètres du filetage -->
+                    <div class="space-y-2.5 pt-1">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-slate-600 dark:text-slate-300">Nombre de tours de vis</span>
+                                <span id="val-thread-turns" class="font-mono font-bold text-teal-700 dark:text-teal-300">1.50 tours</span>
+                            </div>
+                            <input id="inp-thread-turns" type="range" min="0.75" max="3.0" step="0.25" value="1.5" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-slate-600 dark:text-slate-300">Pas de vis (espacement)</span>
+                                <span id="val-thread-pitch" class="font-mono font-bold text-teal-700 dark:text-teal-300">3.6 mm</span>
+                            </div>
+                            <input id="inp-thread-pitch" type="range" min="2.0" max="6.0" step="0.2" value="3.6" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-slate-600 dark:text-slate-300">Profondeur du filet</span>
+                                <span id="val-thread-depth" class="font-mono font-bold text-teal-700 dark:text-teal-300">1.2 mm</span>
+                            </div>
+                            <input id="inp-thread-depth" type="range" min="0.6" max="2.4" step="0.1" value="1.2" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-slate-600 dark:text-slate-300">Jeu mécanique (tolérance 3D)</span>
+                                <span id="val-snap-clearance" class="font-mono font-bold text-amber-600 dark:text-amber-300">0.70 mm</span>
+                            </div>
+                            <input id="inp-snap-clearance" type="range" min="0.15" max="0.70" step="0.05" value="0.70" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. COURONNE & ANNEAU DE SUSPENSION -->
+            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
+                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-4">
+                    <span id="sec4-title">4. Couronne & anneau</span>
+                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div id="sec-4" class="accordion-content px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
+                    <div class="flex items-center justify-between">
+                        <span id="lbl-cap-color" class="text-xs text-slate-600 dark:text-slate-300">Couleur de la couronne</span>
+                        <input id="inp-cap-color" type="color" value="#f59e0b" class="w-8 h-7 rounded-lg cursor-pointer border-0 bg-transparent">
+                    </div>
+                    <div class="p-2.5 rounded-2xl bg-white/40 dark:bg-slate-950/35 border border-white/50 dark:border-white/10 space-y-2">
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <div>
+                                <div class="text-xs font-bold text-slate-900 dark:text-white">Couronne vissable (3ᵉ pièce)</div>
+                                <div class="text-[11px] text-slate-600 dark:text-slate-300">Se visse au-dessus de la boule</div>
+                            </div>
+                            <input id="chk-screw-crown" type="checkbox" checked class="w-4 h-4 rounded accent-teal-500 cursor-pointer">
+                        </label>
+                        <div id="crown-explode-wrap" class="pt-1">
+                            <label class="flex items-center gap-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 cursor-pointer">
+                                <input id="chk-crown-exploded" type="checkbox" class="rounded accent-teal-500">
+                                <span>Dévisser / Soulever en aperçu</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-cap-diam" class="text-slate-600 dark:text-slate-300">Diamètre de la couronne</span>
+                            <span id="val-cap-diam" class="font-mono font-bold text-teal-700 dark:text-teal-300">18.0 mm</span>
+                        </div>
+                        <input id="inp-cap-diam" type="range" min="10" max="34" step="1" value="18" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-cap-height" class="text-slate-600 dark:text-slate-300">Hauteur de la couronne</span>
+                            <span id="val-cap-height" class="font-mono font-bold text-teal-700 dark:text-teal-300">8.0 mm</span>
+                        </div>
+                        <input id="inp-cap-height" type="range" min="4" max="18" step="1" value="8" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-loop-size" class="text-slate-600 dark:text-slate-300">Diamètre de l'anneau</span>
+                            <span id="val-loop-size" class="font-mono font-bold text-teal-700 dark:text-teal-300">10.0 mm</span>
+                        </div>
+                        <input id="inp-loop-size" type="range" min="6" max="20" step="1" value="10" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. ÉPAISSEUR DE PAROI & EXPORTATION (.STL) -->
+            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
+                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-5">
+                    <span id="sec5-title">5. Paroi & exportation (.STL)</span>
+                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div id="sec-5" class="accordion-content px-3.5 pb-4 pt-2.5 space-y-3 border-t border-slate-400/20">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span id="lbl-wall" class="text-slate-600 dark:text-slate-300">Épaisseur de coque (Paroi)</span>
+                            <span id="val-wall" class="font-mono font-bold text-teal-700 dark:text-teal-300">2.2 mm</span>
+                        </div>
+                        <input id="inp-wall" type="range" min="1.4" max="4.8" step="0.2" value="2.2" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    </div>
+
+                    <div id="export-split-wrap" class="space-y-2 pt-1">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-export-bot" type="button" class="py-2 px-3 rounded-full bg-gradient-to-b from-rose-400 to-rose-600 hover:from-rose-300 hover:to-rose-500 text-white font-bold text-xs shadow-md shadow-rose-500/20 ring-1 ring-white/50 flex items-center justify-center gap-1.5 transition">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                <span id="lbl-export-bot">Partie 1 Bas (.STL)</span>
+                            </button>
+                            <button id="btn-export-top" type="button" class="py-2 px-3 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 hover:from-sky-300 hover:to-teal-400 text-slate-950 font-bold text-xs shadow-md shadow-teal-500/20 ring-1 ring-white/60 flex items-center justify-center gap-1.5 transition">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                <span id="lbl-export-top">Partie 2 Haut (.STL)</span>
+                            </button>
+                        </div>
+                        <button id="btn-export-crown" type="button" class="w-full py-2 px-3 rounded-full bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 ring-1 ring-white/60 flex items-center justify-center gap-1.5 transition">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            <span id="lbl-export-crown">Couronne vissable (.STL)</span>
+                        </button>
+                        <button id="btn-export-plate" type="button" class="w-full py-2 px-3 rounded-full liquid-pill hover:bg-white/85 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                            <svg class="w-4 h-4 text-teal-600 dark:text-teal-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                            </svg>
+                            <span id="lbl-export-plate">Plateau 3 parties (.STL)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ZONE D'APERÇU 3D -->
+    <main class="relative z-10 flex-1 h-[48vh] md:h-full liquid-glass rounded-3xl overflow-hidden">
+        <div id="canvas-container" class="w-full h-full"></div>
+
+        <!-- Barre supérieure des modes de vue -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="flex items-center gap-1 bg-slate-900/10 dark:bg-white/10 backdrop-blur-xl p-1 rounded-full border border-white/60 dark:border-white/15 shadow-lg pointer-events-auto">
+                <button type="button" class="view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition" data-mode="preview" id="btn-view-preview">Aperçu</button>
+                <button type="button" class="view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition" data-mode="plate" id="btn-view-plate">Plateau 3D</button>
+            </div>
+
+            <div class="flex items-center gap-2.5 liquid-pill px-3.5 py-1.5 rounded-full shadow-lg pointer-events-auto text-xs text-slate-800 dark:text-slate-100">
+                <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
+                    <input id="chk-rotate" type="checkbox" checked class="rounded accent-teal-500">
+                    <span id="lbl-rotate">Rotation</span>
+                </label>
+                <span class="opacity-40">|</span>
+                <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
+                    <input id="chk-wireframe" type="checkbox" class="rounded accent-teal-500">
+                    <span id="lbl-wireframe">Filaire</span>
+                </label>
+                <span class="opacity-40">|</span>
+                <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
+                    <input id="chk-section" type="checkbox" class="rounded accent-teal-500">
+                    <span id="lbl-section">Coupe (Section)</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Glisseur de position de coupe (visible uniquement quand Coupe est activé) -->
+        <div id="clip-slider-panel" class="hidden absolute top-16 right-3 liquid-glass p-3.5 rounded-2xl w-64 z-10 space-y-2.5 text-slate-900 dark:text-white">
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span id="lbl-clip-pos" class="font-semibold">Position de la coupe</span>
+                    <span id="val-clip-pos" class="font-mono font-bold text-teal-700 dark:text-teal-300">0%</span>
+                </div>
+                <input id="inp-clip-pos" type="range" min="-100" max="100" step="1" value="0" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+            </div>
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span id="lbl-clip-rot" class="font-semibold">Rotation de la coupe</span>
+                    <span id="val-clip-rot" class="font-mono font-bold text-teal-700 dark:text-teal-300">0°</span>
+                </div>
+                <input id="inp-clip-rot" type="range" min="-180" max="180" step="1" value="0" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+            </div>
+            <div id="clip-split-state-wrap" class="pt-2 border-t border-slate-400/20">
+                <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5" id="lbl-clip-assembly">Assemblage vissé</div>
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-white/50 dark:border-white/10 text-[11px] font-semibold">
+                    <button id="btn-clip-closed" type="button" class="py-1 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition">Vissées</button>
+                    <button id="btn-clip-exploded" type="button" class="py-1 rounded-full transition text-slate-700 dark:text-slate-200">Séparées</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barre d'état inférieure -->
+        <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-[11px] pointer-events-none">
+            <div class="liquid-pill px-3.5 py-1.5 rounded-full flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="status-text">Prêt • Maillage fermé (Manifold)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="liquid-pill px-3.5 py-1.5 rounded-full flex items-center gap-3 font-semibold text-slate-800 dark:text-slate-100">
+                    <span id="est-weight" class="flex items-center gap-1 text-sky-700 dark:text-sky-300" title="Poids estimé (PLA 1.24 g/cm³)">
+                        <span>0 g</span>
+                    </span>
+                    <span class="opacity-35">|</span>
+                    <span id="est-time" class="flex items-center gap-1 text-teal-700 dark:text-teal-300" title="Temps d'impression estimé">
+                        <span>0 min</span>
+                    </span>
+                </div>
+                <div class="liquid-pill px-3.5 py-1.5 rounded-full font-mono text-slate-700 dark:text-slate-200 hidden sm:block" id="poly-count">
+                    0 triangles
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODALE PRÉFÉRENCES -->
+    <div id="prefs-modal" class="hidden fixed inset-0 bg-slate-950/35 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="liquid-glass rounded-3xl max-w-sm w-full p-6 space-y-5 text-slate-900 dark:text-white">
+            <div class="flex items-center justify-between border-b border-slate-400/20 pb-3.5">
+                <h2 id="prefs-modal-title" class="font-bold text-base">Préférences</h2>
+                <button id="btn-close-prefs" type="button" class="p-1.5 rounded-full hover:bg-white/50 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-3.5 text-xs">
+                <div>
+                    <label id="lbl-pref-theme" class="block font-semibold mb-1.5 text-slate-600 dark:text-slate-300">Thème d'affichage</label>
+                    <select id="pref-theme" class="w-full p-2.5 rounded-2xl liquid-input font-medium focus:outline-none focus:border-teal-500">
+                        <option value="auto">Automatique (Système)</option>
+                        <option value="dark">Foncé</option>
+                        <option value="light">Pâle</option>
+                    </select>
+                </div>
+                <div>
+                    <label id="lbl-pref-plate" class="block font-semibold mb-1.5 text-slate-600 dark:text-slate-300">Dimensions du plateau</label>
+                    <select id="pref-plate" class="w-full p-2.5 rounded-2xl liquid-input font-medium focus:outline-none focus:border-teal-500">
+                        <option value="256">A1 / P1 / X1 (256 × 256 mm)</option>
+                        <option value="180">A1 Mini (180 × 180 mm)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pt-2 flex justify-end">
+                <button id="btn-save-prefs" type="button" class="px-5 py-2.5 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 hover:from-sky-300 hover:to-teal-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-teal-500/25 ring-1 ring-white/60">
+                    Fermer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE AIDE -->
+    <div id="help-modal" class="hidden fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="liquid-glass rounded-3xl max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden text-slate-900 dark:text-white">
+            <div class="flex items-center justify-between border-b border-slate-400/20 px-6 py-4 shrink-0">
+                <h2 class="font-bold text-base">Guide d'utilisation — Boule de Noël 3D</h2>
+                <button id="btn-close-help" type="button" class="p-1.5 rounded-full hover:bg-white/50 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                <p><strong>1. Impression sans support :</strong> La base plate inférieure et la face équatoriale retournée de la partie haute garantissent une adhérence parfaite sur le plateau sans aucun support.</p>
+                <p><strong>2. Assemblage vissable (2 parties / 2 couleurs) :</strong> La boule se sépare obligatoirement au centre (équateur) avec un filetage trapézoïdal 45° imprimable sans support. Vous pouvez ajuster le pas de vis, les tours et le jeu mécanique.</p>
+                <p><strong>3. Coupe (Section) hachurée :</strong> Activez la vue en coupe en haut à droite pour vérifier visuellement l'engrènement précis des filets mâle et femelle.</p>
+            </div>
+            <div class="border-t border-slate-400/20 px-6 py-3.5 flex justify-end shrink-0">
+                <button id="btn-close-help-bottom" type="button" class="px-5 py-2 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 hover:from-sky-300 hover:to-teal-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-teal-500/25 ring-1 ring-white/60">
+                    Compris
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOÎTE DE MESSAGE -->
+    <div id="toast-box" class="hidden fixed bottom-14 right-4 z-50 border border-emerald-400/60 bg-emerald-950/85 backdrop-blur-xl text-emerald-100 px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2 transition-all">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+        <span id="toast-msg">Fichier STL généré !</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. ÉTAT GLOBAL DE L'APPLICATION
+        // ==========================================
+        const state = {
+            theme: 'auto',
+            plateSize: 256,
+            viewMode: 'preview',      // 'preview' | 'plate'
+            splitExploded: false,     // false = Fermées (Vissées), true = Séparées (Éclaté)
+            screwCrown: true,         // Couronne indépendante vissable au sommet par défaut
+            crownExploded: false,     // Couronne soulevée en aperçu
+            isSectionCut: false,
+            autoRotate: true
+        };
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3000);
+        }
+
+        // ==========================================
+        // 2. INITIALISATION DE LA SCÈNE THREE.JS
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(40, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.5, 2000);
+        camera.position.set(115, 95, 145);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.localClippingEnabled = true;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 38, 0);
+
+        // Éclairage de la scène
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.62);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight1.position.set(120, 200, 140);
+        dirLight1.castShadow = true;
+        dirLight1.shadow.mapSize.width = 2048;
+        dirLight1.shadow.mapSize.height = 2048;
+        dirLight1.shadow.bias = -0.0005;
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 0.45);
+        dirLight2.position.set(-140, 80, -120);
+        scene.add(dirLight2);
+
+        // Plateau d'impression de référence
+        let gridHelper = null;
+        let plateBorderLine = null;
+
+        function rebuildBuildPlateGrid() {
+            if (gridHelper) {
+                scene.remove(gridHelper);
+                gridHelper.geometry.dispose();
+                gridHelper.material.dispose();
+            }
+            if (plateBorderLine) {
+                scene.remove(plateBorderLine);
+                plateBorderLine.geometry.dispose();
+                plateBorderLine.material.dispose();
+            }
+
+            const size = state.plateSize || 256;
+            const divisions = size === 180 ? 12 : 16;
+            const isLight = document.body.classList.contains('theme-light');
+            const subColor = isLight ? 0x64748b : 0x475569;
+
+            gridHelper = new THREE.GridHelper(size, divisions, 0x14b8a6, subColor);
+            gridHelper.material.opacity = 0.55;
+            gridHelper.material.transparent = true;
+            scene.add(gridHelper);
+
+            const half = size / 2;
+            const borderPts = [
+                new THREE.Vector3(-half, 0.05, -half),
+                new THREE.Vector3(half, 0.05, -half),
+                new THREE.Vector3(half, 0.05, half),
+                new THREE.Vector3(-half, 0.05, half),
+                new THREE.Vector3(-half, 0.05, -half)
+            ];
+            const borderGeom = new THREE.BufferGeometry().setFromPoints(borderPts);
+            const borderMat = new THREE.LineBasicMaterial({ color: 0x14b8a6 });
+            plateBorderLine = new THREE.Line(borderGeom, borderMat);
+            scene.add(plateBorderLine);
+        }
+        rebuildBuildPlateGrid();
+
+        // Groupes 3D principaux
+        const ornamentGroup = new THREE.Group();
+        scene.add(ornamentGroup);
+
+        let bottomPartGroup = null;
+        let topPartGroup = null;
+        let crownPartGroup = null;
+        let bottomCapMesh = null;
+        let topCapMesh = null;
+        let crownCapMesh = null;
+        const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+
+        // ==========================================
+        // 3. TEXTURES HACHURÉES POUR LA VUE COUPÉE
+        // ==========================================
+        function createHatchTexture(isDarkTheme, bgColor = '#84cc16', reverseAngle = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, 64, 64);
+
+            ctx.strokeStyle = isDarkTheme ? 'rgba(255, 255, 255, 0.9)' : 'rgba(15, 23, 42, 0.9)';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            for (let i = -64; i <= 128; i += 16) {
+                if (reverseAngle) {
+                    ctx.moveTo(i, 64);
+                    ctx.lineTo(i + 64, 0);
+                } else {
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i + 64, 64);
+                }
+            }
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(0.16, 0.16);
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        const bottomCapMat = new THREE.MeshBasicMaterial({
+            map: createHatchTexture(true, '#84cc16', false),
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+        });
+
+        const topCapMat = new THREE.MeshBasicMaterial({
+            map: createHatchTexture(true, '#facc15', true),
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+        });
+
+        const crownCapMat = new THREE.MeshBasicMaterial({
+            map: createHatchTexture(true, '#38bdf8', false),
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+        });
+
+        function applyTheme() {
+            let effectiveTheme = state.theme;
+            if (effectiveTheme === 'auto') {
+                effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            const isLight = effectiveTheme === 'light';
+            if (isLight) {
+                document.body.classList.add('theme-light');
+                document.documentElement.classList.remove('dark');
+                scene.background = null;
+            } else {
+                document.body.classList.remove('theme-light');
+                document.documentElement.classList.add('dark');
+                scene.background = null;
+            }
+            rebuildBuildPlateGrid();
+
+            if (bottomCapMat.map) bottomCapMat.map.dispose();
+            bottomCapMat.map = createHatchTexture(!isLight, '#84cc16', false);
+            bottomCapMat.needsUpdate = true;
+
+            if (topCapMat.map) topCapMat.map.dispose();
+            topCapMat.map = createHatchTexture(!isLight, '#facc15', true);
+            topCapMat.needsUpdate = true;
+
+            if (crownCapMat.map) crownCapMat.map.dispose();
+            crownCapMat.map = createHatchTexture(!isLight, '#38bdf8', false);
+            crownCapMat.needsUpdate = true;
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            if (state.theme === 'auto') applyTheme();
+        });
+
+        // ==========================================
+        // 4. TRIANGULATION EXACTE DE SECTION (HACHURES)
+        // ==========================================
+        function buildExactCrossSectionGeometry(targetObj, plane) {
+            if (!targetObj) return new THREE.BufferGeometry();
+            targetObj.updateMatrixWorld(true);
+
+            const n = plane.normal.clone().normalize();
+            const origin = n.clone().multiplyScalar(-plane.constant);
+            const upRef = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+            const uAxis = new THREE.Vector3().crossVectors(upRef, n).normalize();
+            const vAxis = new THREE.Vector3().crossVectors(n, uAxis).normalize();
+
+            const segments = [];
+            const vA = new THREE.Vector3();
+            const vB = new THREE.Vector3();
+            const vC = new THREE.Vector3();
+            const rel = new THREE.Vector3();
+
+            function projectToPlane2D(p3) {
+                rel.subVectors(p3, origin);
+                return { u: rel.dot(uAxis), v: rel.dot(vAxis) };
+            }
+
+            function interpPoint(p1, d1, p2, d2) {
+                const t = d1 / (d1 - d2);
+                const p3 = new THREE.Vector3(
+                    p1.x + t * (p2.x - p1.x),
+                    p1.y + t * (p2.y - p1.y),
+                    p1.z + t * (p2.z - p1.z)
+                );
+                return projectToPlane2D(p3);
+            }
+
+            targetObj.traverse((child) => {
+                if (!child.isMesh || !child.geometry) return;
+                const matrix = child.matrixWorld;
+                const geom = child.geometry;
+                const posAttr = geom.attributes.position;
+                const indexAttr = geom.index;
+                const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+
+                for (let i = 0; i < triCount; i++) {
+                    const i0 = indexAttr ? indexAttr.getX(i * 3) : i * 3;
+                    const i1 = indexAttr ? indexAttr.getX(i * 3 + 1) : i * 3 + 1;
+                    const i2 = indexAttr ? indexAttr.getX(i * 3 + 2) : i * 3 + 2;
+
+                    vA.fromBufferAttribute(posAttr, i0).applyMatrix4(matrix);
+                    vB.fromBufferAttribute(posAttr, i1).applyMatrix4(matrix);
+                    vC.fromBufferAttribute(posAttr, i2).applyMatrix4(matrix);
+
+                    const dA = plane.distanceToPoint(vA);
+                    const dB = plane.distanceToPoint(vB);
+                    const dC = plane.distanceToPoint(vC);
+
+                    if ((dA > 0 && dB > 0 && dC > 0) || (dA < 0 && dB < 0 && dC < 0)) continue;
+
+                    const pts = [];
+                    if ((dA >= 0 && dB < 0) || (dA < 0 && dB >= 0)) pts.push(interpPoint(vA, dA, vB, dB));
+                    if ((dB >= 0 && dC < 0) || (dB < 0 && dC >= 0)) pts.push(interpPoint(vB, dB, vC, dC));
+                    if ((dC >= 0 && dA < 0) || (dC < 0 && dA >= 0)) pts.push(interpPoint(vC, dC, vA, dA));
+
+                    if (pts.length === 2) {
+                        const du = pts[1].u - pts[0].u;
+                        const dv = pts[1].v - pts[0].v;
+                        if (du * du + dv * dv > 1e-8) {
+                            segments.push([pts[0], pts[1]]);
+                        }
+                    }
+                }
+            });
+
+            if (segments.length < 3) return new THREE.BufferGeometry();
+
+            const used = new Uint8Array(segments.length);
+            const loops = [];
+            const epsSq = 2e-3;
+
+            for (let i = 0; i < segments.length; i++) {
+                if (used[i]) continue;
+                used[i] = 1;
+                const loop = [segments[i][0], segments[i][1]];
+                let extended = true;
+
+                while (extended) {
+                    extended = false;
+                    const tail = loop[loop.length - 1];
+                    const head = loop[0];
+
+                    for (let j = 0; j < segments.length; j++) {
+                        if (used[j]) continue;
+                        const s0 = segments[j][0];
+                        const s1 = segments[j][1];
+
+                        const dTail0 = (tail.u - s0.u) ** 2 + (tail.v - s0.v) ** 2;
+                        const dTail1 = (tail.u - s1.u) ** 2 + (tail.v - s1.v) ** 2;
+                        if (dTail0 < epsSq) {
+                            used[j] = 1;
+                            loop.push(s1);
+                            extended = true;
+                            break;
+                        } else if (dTail1 < epsSq) {
+                            used[j] = 1;
+                            loop.push(s0);
+                            extended = true;
+                            break;
+                        }
+
+                        const dHead0 = (head.u - s0.u) ** 2 + (head.v - s0.v) ** 2;
+                        const dHead1 = (head.u - s1.u) ** 2 + (head.v - s1.v) ** 2;
+                        if (dHead0 < epsSq) {
+                            used[j] = 1;
+                            loop.unshift(s1);
+                            extended = true;
+                            break;
+                        } else if (dHead1 < epsSq) {
+                            used[j] = 1;
+                            loop.unshift(s0);
+                            extended = true;
+                            break;
+                        }
+                    }
+                }
+                if (loop.length >= 3) loops.push(loop);
+            }
+
+            const parsedLoops = loops.map(pts => {
+                const vecs = pts.map(p => new THREE.Vector2(p.u, p.v));
+                const area = THREE.ShapeUtils.area(vecs);
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                for (const v of vecs) {
+                    if (v.x < minX) minX = v.x;
+                    if (v.x > maxX) maxX = v.x;
+                    if (v.y < minY) minY = v.y;
+                    if (v.y > maxY) maxY = v.y;
+                }
+                return { vecs, absArea: Math.abs(area), minX, maxX, minY, maxY };
+            }).filter(l => l.absArea > 0.04);
+
+            parsedLoops.sort((a, b) => b.absArea - a.absArea);
+
+            function isPointInPoly(pt, poly) {
+                let inside = false;
+                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                    const xi = poly[i].x, yi = poly[i].y;
+                    const xj = poly[j].x, yj = poly[j].y;
+                    const intersect = ((yi > pt.y) !== (yj > pt.y)) &&
+                        (pt.x < (xj - xi) * (pt.y - yi) / ((yj - yi) || 1e-12) + xi);
+                    if (intersect) inside = !inside;
+                }
+                return inside;
+            }
+
+            const shapes = [];
+            const assigned = new Uint8Array(parsedLoops.length);
+
+            for (let i = 0; i < parsedLoops.length; i++) {
+                if (assigned[i]) continue;
+                assigned[i] = 1;
+                const outer = parsedLoops[i];
+                const shape = new THREE.Shape(outer.vecs);
+
+                for (let j = i + 1; j < parsedLoops.length; j++) {
+                    if (assigned[j]) continue;
+                    const inner = parsedLoops[j];
+                    if (inner.minX >= outer.minX && inner.maxX <= outer.maxX &&
+                        inner.minY >= outer.minY && inner.maxY <= outer.maxY &&
+                        isPointInPoly(inner.vecs[0], outer.vecs)) {
+                        assigned[j] = 1;
+                        shape.holes.push(new THREE.Path(inner.vecs));
+                    }
+                }
+                shapes.push(shape);
+            }
+
+            if (shapes.length === 0) return new THREE.BufferGeometry();
+
+            const shapeGeom = new THREE.ShapeGeometry(shapes);
+            const sPos = shapeGeom.attributes.position;
+            const sUv = shapeGeom.attributes.uv;
+            const pWorld = new THREE.Vector3();
+
+            for (let i = 0; i < sPos.count; i++) {
+                const uVal = sPos.getX(i);
+                const vVal = sPos.getY(i);
+                pWorld.copy(origin)
+                    .addScaledVector(uAxis, uVal)
+                    .addScaledVector(vAxis, vVal)
+                    .addScaledVector(n, -0.02);
+                sPos.setXYZ(i, pWorld.x, pWorld.y, pWorld.z);
+                sUv.setXY(i, uVal, vVal);
+            }
+            sPos.needsUpdate = true;
+            sUv.needsUpdate = true;
+            shapeGeom.computeVertexNormals();
+            return shapeGeom;
+        }
+
+        // ==========================================
+        // 5. GÉOMÉTRIE PARAMÉTRIQUE DE LA BOULE
+        // ==========================================
+        function getSphericalBodyHeight(diameter, flatBaseDiam, capDiam, icicleDrop = 0) {
+            const outerR = diameter / 2;
+            const flatBaseR = Math.min(diameter * 0.42, flatBaseDiam / 2);
+            const capR = Math.min(diameter * 0.35, capDiam / 2);
+            const hBot = Math.sqrt(Math.max(1, outerR * outerR - flatBaseR * flatBaseR));
+            const hTop = Math.sqrt(Math.max(1, outerR * outerR - capR * capR));
+            return Math.round((hBot + hTop + icicleDrop) * 2) / 2;
+        }
+
+        function evalOuterRadius(t, dims) {
+            const { outerR, bodyHeight, flatBaseR, capR, icicleDrop = 0, splitT = 0.5, splitZ } = dims;
+            const clampedT = Math.max(0, Math.min(1, t));
+            const curZ = clampedT * bodyHeight;
+            const eqZ = splitZ !== undefined ? splitZ : splitT * bodyHeight;
+
+            // Au-dessus de l'équateur (curZ >= eqZ) : dôme strictement sphérique
+            if (curZ >= eqZ - 1e-4) {
+                const topH = Math.max(1, bodyHeight - eqZ);
+                const zTopSphere = Math.sqrt(Math.max(0, outerR * outerR - capR * capR));
+                const u = Math.max(0, Math.min(1, (curZ - eqZ) / topH));
+                const z = u * zTopSphere;
+                return Math.max(2.5, Math.sqrt(Math.max(0, outerR * outerR - z * z)));
+            }
+
+            // En dessous de l'équateur (curZ < eqZ) :
+            // Si aucun étirement glaçon : hémisphère inférieur strictement sphérique
+            if (icicleDrop <= 0.01) {
+                const botH = Math.max(1, eqZ);
+                const zBotSphere = Math.sqrt(Math.max(0, outerR * outerR - flatBaseR * flatBaseR));
+                const u = Math.max(0, Math.min(1, (eqZ - curZ) / botH));
+                const z = u * zBotSphere;
+                return Math.max(2.5, Math.sqrt(Math.max(0, outerR * outerR - z * z)));
+            }
+
+            // Avec étirement pointe glaçon :
+            // 1. Le haut de la partie basse (s proche de 1) demeure sphérique pour épouser parfaitement la partie haute
+            // 2. Le bas s'étire en une véritable pointe effilée vers le bas
+            const s = Math.max(0, Math.min(1, curZ / Math.max(1e-4, eqZ))); // 0 à la pointe basse, 1 à l'équateur
+            const dropFactor = Math.min(1, icicleDrop / 14);
+            const tipR = flatBaseR * (1 - dropFactor) + 0.85 * dropFactor;
+
+            // Angle polaire sphérique sur la portion supérieure conservée (jusqu'à ~32° sous l'équateur)
+            const maxKeepAngle = 0.56;
+            const keepRatio = Math.min(0.45, (outerR * Math.sin(maxKeepAngle)) / Math.max(outerR * 0.5 + icicleDrop, 1));
+            const sBlend = 1 - keepRatio;
+
+            if (s >= sBlend) {
+                // Portion supérieure strictement sphérique (courbure et tangence identiques à la partie haute)
+                const localS = (s - sBlend) / Math.max(1e-4, keepRatio);
+                const theta = -maxKeepAngle * (1 - localS);
+                return outerR * Math.cos(theta);
+            } else {
+                // Transition tangentielle C1 depuis la sphère jusqu'à une pointe fine (tipR)
+                const rJoin = outerR * Math.cos(maxKeepAngle);
+                const drdsJoin = (outerR * Math.sin(maxKeepAngle) * maxKeepAngle) / Math.max(1e-4, keepRatio);
+                const u = s / Math.max(1e-4, sBlend); // 0 à la pointe, 1 à la jonction sphérique
+                const slopeEnd = drdsJoin * sBlend;
+
+                // Polynôme cubique garantissant r(0)=tipR, r(1)=rJoin, r'(1)=slopeEnd et une pointe effilée concave
+                const c1 = Math.max(0.2, Math.min(rJoin - tipR, (rJoin - tipR) * 0.65 - slopeEnd * 0.25));
+                const c2 = 3 * (rJoin - tipR) - 2 * c1 - slopeEnd;
+                const c3 = slopeEnd - 2 * (rJoin - tipR) + c1;
+                const rVal = tipR + c1 * u + c2 * u * u + c3 * u * u * u;
+                return Math.max(0.75, rVal);
+            }
+        }
+
+        function updateCutawayPlane() {
+            const pct = parseFloat(document.getElementById('inp-clip-pos').value) || 0;
+            const rotDeg = parseFloat(document.getElementById('inp-clip-rot').value) || 0;
+            document.getElementById('val-clip-pos').textContent = `${pct}%`;
+            document.getElementById('val-clip-rot').textContent = `${rotDeg}°`;
+
+            const rotRad = (rotDeg * Math.PI) / 180;
+            clipPlane.normal.set(-Math.cos(rotRad), 0, -Math.sin(rotRad)).normalize();
+
+            const diameter = parseFloat(document.getElementById('inp-diameter').value) || 72;
+            const maxSpan = (state.viewMode === 'plate' && cachedParts?.splitActive) ? diameter * 1.25 : diameter * 0.58;
+            clipPlane.constant = (pct / 100) * maxSpan;
+
+            if (bottomCapMesh) {
+                scene.remove(bottomCapMesh);
+                bottomCapMesh.geometry.dispose();
+                bottomCapMesh = null;
+            }
+            if (topCapMesh) {
+                scene.remove(topCapMesh);
+                topCapMesh.geometry.dispose();
+                topCapMesh = null;
+            }
+            if (crownCapMesh) {
+                scene.remove(crownCapMesh);
+                crownCapMesh.geometry.dispose();
+                crownCapMesh = null;
+            }
+
+            const showCut = state.isSectionCut && !document.getElementById('chk-wireframe').checked;
+            if (showCut && bottomPartGroup) {
+                const botSliceGeom = buildExactCrossSectionGeometry(bottomPartGroup, clipPlane);
+                if (botSliceGeom.attributes.position && botSliceGeom.attributes.position.count > 0) {
+                    bottomCapMesh = new THREE.Mesh(botSliceGeom, bottomCapMat);
+                    scene.add(bottomCapMesh);
+                }
+            }
+            if (showCut && topPartGroup) {
+                const topSliceGeom = buildExactCrossSectionGeometry(topPartGroup, clipPlane);
+                if (topSliceGeom.attributes.position && topSliceGeom.attributes.position.count > 0) {
+                    topCapMesh = new THREE.Mesh(topSliceGeom, topCapMat);
+                    scene.add(topCapMesh);
+                }
+            }
+            if (showCut && state.screwCrown && crownPartGroup) {
+                const crownSliceGeom = buildExactCrossSectionGeometry(crownPartGroup, clipPlane);
+                if (crownSliceGeom.attributes.position && crownSliceGeom.attributes.position.count > 0) {
+                    crownCapMesh = new THREE.Mesh(crownSliceGeom, crownCapMat);
+                    scene.add(crownCapMesh);
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. CONSTRUCTION DES MAILLAGES 3D (MANIFOLD)
+        // ==========================================
+        let cachedParts = null;
+
+        function getThreadProfile(theta, zRel, zoneHeight, pitch, depth) {
+            if (zRel <= 0 || zRel >= zoneHeight) return 0;
+            const fadeIn = Math.min(1, zRel / (pitch * 0.45));
+            const fadeOut = Math.min(1, (zoneHeight - zRel) / (pitch * 0.45));
+            const env = Math.min(fadeIn, fadeOut);
+            // Pas à droite standard (visser dans le sens horaire, dévisser antihoraire)
+            const phase = ((zRel / pitch) - (theta / (Math.PI * 2))) % 1;
+            const normPhase = phase < 0 ? phase + 1 : phase;
+            let wave = 0;
+            if (normPhase < 0.25) wave = normPhase / 0.25;
+            else if (normPhase < 0.5) wave = 1;
+            else if (normPhase < 0.75) wave = 1 - (normPhase - 0.5) / 0.25;
+            else wave = 0;
+            return wave * depth * env;
+        }
+
+        function buildUnifiedLowerPartGeometry(dims, evalRibDelta, radialSegs, verticalSegs) {
+            const {
+                wall, splitT, splitZ, icicleDrop, snapClearance = 0.35,
+                maleRootR, maleInnerR, maleThreadStart, threadZoneH,
+                neckTotalH, effectivePitch, threadDepth
+            } = dims;
+
+            const halfSteps = Math.max(24, Math.floor(verticalSegs * splitT));
+            const threadSteps = Math.max(28, Math.round(threadZoneH * 5));
+            const profileNodes = [];
+
+            // 1. Paroi extérieure (de la base z=0 jusqu'à l'équateur z=splitZ)
+            for (let i = 0; i <= halfSteps; i++) {
+                const s = i / halfSteps;
+                const z = s * splitZ;
+                const t = z / Math.max(1, dims.bodyHeight);
+                profileNodes.push({ z, rType: 'outer', t });
+            }
+
+            // 2. Col fileté mâle montant au-dessus de l'équateur
+            const baseCollarSteps = 3;
+            for (let i = 1; i <= baseCollarSteps; i++) {
+                const z = splitZ + (i / baseCollarSteps) * (maleThreadStart - splitZ);
+                profileNodes.push({ z, rType: 'fixed', rVal: maleRootR });
+            }
+            for (let i = 1; i <= threadSteps; i++) {
+                const z = maleThreadStart + (i / threadSteps) * threadZoneH;
+                profileNodes.push({ z, rType: 'maleThread', zVal: z });
+            }
+            const topLeadSteps = 3;
+            const threadEndZ = maleThreadStart + threadZoneH;
+            for (let i = 1; i <= topLeadSteps; i++) {
+                const z = threadEndZ + (i / topLeadSteps) * (splitZ + neckTotalH - threadEndZ);
+                profileNodes.push({ z, rType: 'fixed', rVal: Math.max(maleInnerR + 0.8, maleRootR - 0.45) });
+            }
+
+            // 3. Rebord supérieur du col fileté mâle -> descente de l'alésage interne
+            profileNodes.push({ z: splitZ + neckTotalH, rType: 'fixed', rVal: maleInnerR });
+            profileNodes.push({ z: splitZ, rType: 'fixed', rVal: maleInnerR });
+
+            // 4. Paroi intérieure de la coque inférieure (de z=splitZ jusqu'au fond interne)
+            // Épaulement progressif à 45° sous l'équateur pour souder solidement le col fileté mâle à la coque
+            const innerBottomZ = icicleDrop > 0.01 ? Math.min(splitZ - wall, wall * 2.2) : wall;
+            const shoulderH = Math.max(3.5, threadDepth + snapClearance + 2.0);
+            for (let i = halfSteps; i >= 1; i--) {
+                const s = i / halfSteps;
+                const z = Math.max(innerBottomZ, s * splitZ);
+                const t = z / Math.max(1, dims.bodyHeight);
+                profileNodes.push({ z, rType: 'inner', t, shoulderH });
+            }
+            profileNodes.push({ z: innerBottomZ, rType: 'fixed', rVal: 0.45 });
+
+            const ringCount = profileNodes.length;
+            const positions = [];
+            const indices = [];
+
+            for (let p = 0; p < ringCount; p++) {
+                const node = profileNodes[p];
+                for (let s = 0; s <= radialSegs; s++) {
+                    const theta = (s / radialSegs) * Math.PI * 2;
+                    let r = 0;
+
+                    if (node.rType === 'outer') {
+                        r = evalOuterRadius(node.t, dims) + evalRibDelta(node.t, theta);
+                    } else if (node.rType === 'inner') {
+                        const baseR = Math.max(0.55, evalOuterRadius(node.t, dims) - wall);
+                        let shellInnerR = baseR + evalRibDelta(node.t, theta);
+                        const distBelowSplit = splitZ - node.z;
+                        if (node.shoulderH && distBelowSplit >= 0 && distBelowSplit < node.shoulderH) {
+                            const blend = 1 - (distBelowSplit / node.shoulderH);
+                            const smoothBlend = blend * blend * (3 - 2 * blend);
+                            shellInnerR = shellInnerR * (1 - smoothBlend) + maleInnerR * smoothBlend;
+                        }
+                        r = shellInnerR;
+                    } else if (node.rType === 'maleThread') {
+                        const z = node.zVal;
+                        const threadDisp = getThreadProfile(theta, z - maleThreadStart, threadZoneH, effectivePitch, threadDepth);
+                        const topTaper = (splitZ + neckTotalH - z) < 1.2 ? ((1.2 - (splitZ + neckTotalH - z)) / 1.2) * 0.45 : 0;
+                        r = maleRootR + threadDisp - topTaper;
+                    } else {
+                        r = node.rVal;
+                    }
+
+                    r = Math.max(0.4, r);
+                    positions.push(r * Math.cos(theta), r * Math.sin(theta), node.z);
+                }
+            }
+
+            const stride = radialSegs + 1;
+            for (let p = 0; p < ringCount - 1; p++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = p * stride + s;
+                    const b = a + 1;
+                    const c = (p + 1) * stride + s;
+                    const d = c + 1;
+                    indices.push(a, b, d);
+                    indices.push(a, d, c);
+                }
+            }
+
+            // Fermeture disque inférieur (z = 0) et disque interne (z = innerBottomZ)
+            const botCenterIdx = positions.length / 3;
+            positions.push(0, 0, 0);
+            for (let s = 0; s < radialSegs; s++) {
+                indices.push(botCenterIdx, s + 1, s);
+            }
+
+            const inCenterIdx = positions.length / 3;
+            positions.push(0, 0, innerBottomZ);
+            const lastRingStart = (ringCount - 1) * stride;
+            for (let s = 0; s < radialSegs; s++) {
+                indices.push(inCenterIdx, lastRingStart + s, lastRingStart + s + 1);
+            }
+
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geom.setIndex(indices);
+            geom.computeVertexNormals();
+            return geom;
+        }
+
+        function createSolidDiskGeometry(radius, zPos, radialSegs) {
+            const positions = [0, 0, zPos];
+            const indices = [];
+            for (let s = 0; s <= radialSegs; s++) {
+                const theta = (s / radialSegs) * Math.PI * 2;
+                positions.push(radius * Math.cos(theta), radius * Math.sin(theta), zPos);
+            }
+            for (let s = 1; s <= radialSegs; s++) {
+                indices.push(0, s, s + 1);
+            }
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geom.setIndex(indices);
+            geom.computeVertexNormals();
+            return geom;
+        }
+
+        function createCrownAndLoopGeometry(capR, capHeight, loopDiam, baseZ, radialSegs) {
+            const group = new THREE.Group();
+
+            // Corps cylindrique chanfreiné de la couronne fixe
+            const cylPts = [
+                new THREE.Vector2(0.01, baseZ),
+                new THREE.Vector2(capR, baseZ),
+                new THREE.Vector2(capR, baseZ + capHeight * 0.78),
+                new THREE.Vector2(capR * 0.82, baseZ + capHeight),
+                new THREE.Vector2(0.01, baseZ + capHeight)
+            ];
+            const cylGeom = new THREE.LatheGeometry(cylPts, radialSegs);
+            cylGeom.rotateX(Math.PI / 2);
+            group.add(new THREE.Mesh(cylGeom));
+            // Anneau torique supérieur vertical
+            const tubeR = Math.max(1.1, loopDiam * 0.16);
+            const ringR = Math.max(2.5, loopDiam / 2 - tubeR);
+            const torusGeom = new THREE.TorusGeometry(ringR, tubeR, 18, Math.max(24, radialSegs));
+            torusGeom.rotateX(Math.PI / 2);
+            torusGeom.translate(0, 0, baseZ + capHeight + ringR * 0.78);
+            group.add(new THREE.Mesh(torusGeom));
+
+            return group;
+        }
+
+        function createTopCrownBossGeometry(capR, capHeight, baseZ, clearance, radialSegs) {
+            const bossH = Math.max(4.5, capHeight * 0.72);
+            const outerR = Math.max(4.2, capR - 2.2 - clearance);
+            const threadDepth = Math.min(0.85, outerR * 0.18);
+            const rootR = outerR - threadDepth;
+            const innerR = Math.max(2.2, rootR - 1.5);
+            const pitch = Math.max(1.8, bossH / 2.2);
+            const threadStart = 0.6;
+            const threadZone = Math.max(1.5, bossH - 1.4);
+
+            const steps = Math.max(20, Math.round(bossH * 6));
+            const nodes = [];
+
+            nodes.push({ z: baseZ - 0.8, rType: 'fixed', rVal: rootR + 0.6 });
+            nodes.push({ z: baseZ + threadStart, rType: 'fixed', rVal: rootR });
+            for (let i = 1; i <= steps; i++) {
+                const z = baseZ + threadStart + (i / steps) * threadZone;
+                nodes.push({ z, rType: 'thread', zRel: z - (baseZ + threadStart) });
+            }
+            nodes.push({ z: baseZ + bossH, rType: 'fixed', rVal: Math.max(innerR + 0.6, rootR - 0.35) });
+            nodes.push({ z: baseZ + bossH, rType: 'fixed', rVal: innerR });
+            nodes.push({ z: baseZ - 0.8, rType: 'fixed', rVal: innerR });
+
+            const positions = [];
+            const indices = [];
+            const stride = radialSegs + 1;
+
+            for (let p = 0; p < nodes.length; p++) {
+                const node = nodes[p];
+                for (let s = 0; s <= radialSegs; s++) {
+                    const theta = (s / radialSegs) * Math.PI * 2;
+                    let r = node.rVal || rootR;
+                    if (node.rType === 'thread') {
+                        r = rootR + getThreadProfile(theta, node.zRel, threadZone, pitch, threadDepth);
+                    }
+                    positions.push(r * Math.cos(theta), r * Math.sin(theta), node.z);
+                }
+            }
+
+            for (let p = 0; p < nodes.length - 1; p++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = p * stride + s;
+                    const b = a + 1;
+                    const c = (p + 1) * stride + s;
+                    const d = c + 1;
+                    indices.push(a, b, d);
+                    indices.push(a, d, c);
+                }
+            }
+
+            // Fermeture disque inférieur et disque interne
+            const botCenter = positions.length / 3;
+            positions.push(0, 0, baseZ - 0.8);
+            for (let s = 0; s < radialSegs; s++) indices.push(botCenter, s + 1, s);
+
+            const inCenter = positions.length / 3;
+            positions.push(0, 0, baseZ - 0.8);
+            const lastStart = (nodes.length - 1) * stride;
+            for (let s = 0; s < radialSegs; s++) indices.push(inCenter, lastStart + s, lastStart + s + 1);
+
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geom.setIndex(indices);
+            geom.computeVertexNormals();
+            return geom;
+        }
+
+        function createThreadedCrownAndLoopGeometry(capR, capHeight, loopDiam, baseZ, clearance, radialSegs) {
+            const group = new THREE.Group();
+
+            const bossH = Math.max(4.5, capHeight * 0.72);
+            const totalH = Math.max(bossH + 2.2, capHeight);
+            const bossOuterR = Math.max(4.2, capR - 2.2 - clearance);
+            const threadDepth = Math.min(0.85, bossOuterR * 0.18);
+            const femaleMinR = bossOuterR - threadDepth + clearance;
+            const pitch = Math.max(1.8, bossH / 2.2);
+            const threadStart = 0.6;
+            const threadZone = Math.max(1.5, bossH - 1.4);
+
+            const steps = Math.max(20, Math.round(bossH * 6));
+            const nodes = [];
+
+            // Profil extérieur montant
+            nodes.push({ z: baseZ, rType: 'fixed', rVal: capR });
+            nodes.push({ z: baseZ + totalH * 0.76, rType: 'fixed', rVal: capR });
+            nodes.push({ z: baseZ + totalH, rType: 'fixed', rVal: capR * 0.82 });
+            nodes.push({ z: baseZ + totalH, rType: 'fixed', rVal: 0.35 });
+
+            const outerNodesCount = nodes.length;
+
+            // Cavité taraudée intérieure (de l'ouverture basse z=baseZ jusqu'au plafond interne z=baseZ+bossH+0.35)
+            const cavityCeilingZ = baseZ + bossH + 0.35;
+            nodes.push({ z: baseZ, rType: 'fixed', rVal: femaleMinR + 0.35 });
+            nodes.push({ z: baseZ + threadStart, rType: 'fixed', rVal: femaleMinR });
+            for (let i = 1; i <= steps; i++) {
+                const z = baseZ + threadStart + (i / steps) * threadZone;
+                nodes.push({ z, rType: 'femaleThread', zRel: z - (baseZ + threadStart) });
+            }
+            nodes.push({ z: cavityCeilingZ, rType: 'fixed', rVal: femaleMinR });
+            nodes.push({ z: cavityCeilingZ, rType: 'fixed', rVal: 0.35 });
+
+            const positions = [];
+            const indices = [];
+            const stride = radialSegs + 1;
+
+            for (let p = 0; p < nodes.length; p++) {
+                const node = nodes[p];
+                for (let s = 0; s <= radialSegs; s++) {
+                    const theta = (s / radialSegs) * Math.PI * 2;
+                    let r = node.rVal || capR;
+                    if (node.rType === 'femaleThread') {
+                        r = femaleMinR + getThreadProfile(theta, node.zRel, threadZone, pitch, threadDepth);
+                    }
+                    positions.push(r * Math.cos(theta), r * Math.sin(theta), node.z);
+                }
+            }
+
+            // Enveloppe extérieure
+            for (let p = 0; p < outerNodesCount - 1; p++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = p * stride + s;
+                    const b = a + 1;
+                    const c = (p + 1) * stride + s;
+                    const d = c + 1;
+                    indices.push(a, b, d);
+                    indices.push(a, d, c);
+                }
+            }
+
+            // Couronne annulaire inférieure (entre r=capR et r=femaleMinR+0.35 à z=baseZ)
+            for (let s = 0; s < radialSegs; s++) {
+                const outA = s;
+                const outB = s + 1;
+                const inA = outerNodesCount * stride + s;
+                const inB = outerNodesCount * stride + s + 1;
+                indices.push(outA, inB, outB);
+                indices.push(outA, inA, inB);
+            }
+
+            // Enveloppe intérieure taraudée (normales orientées vers l'axe)
+            for (let p = outerNodesCount; p < nodes.length - 1; p++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = p * stride + s;
+                    const b = a + 1;
+                    const c = (p + 1) * stride + s;
+                    const d = c + 1;
+                    indices.push(a, d, b);
+                    indices.push(a, c, d);
+                }
+            }
+
+            // Fermeture disque supérieur plein (z = baseZ + totalH)
+            const topCenter = positions.length / 3;
+            positions.push(0, 0, baseZ + totalH);
+            const topRingStart = (outerNodesCount - 1) * stride;
+            for (let s = 0; s < radialSegs; s++) {
+                indices.push(topCenter, topRingStart + s, topRingStart + s + 1);
+            }
+
+            // Fermeture plafond de la cavité taraudée (z = cavityCeilingZ)
+            const cavCenter = positions.length / 3;
+            positions.push(0, 0, cavityCeilingZ);
+            const cavRingStart = (nodes.length - 1) * stride;
+            for (let s = 0; s < radialSegs; s++) {
+                indices.push(cavCenter, cavRingStart + s + 1, cavRingStart + s);
+            }
+
+            const capGeom = new THREE.BufferGeometry();
+            capGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            capGeom.setIndex(indices);
+            capGeom.computeVertexNormals();
+            group.add(new THREE.Mesh(capGeom));
+            // Anneau torique vertical posé sur le sommet plein
+            const tubeR = Math.max(1.1, loopDiam * 0.16);
+            const ringR = Math.max(2.5, loopDiam / 2 - tubeR);
+            const torusGeom = new THREE.TorusGeometry(ringR, tubeR, 18, Math.max(24, radialSegs));
+            torusGeom.rotateX(Math.PI / 2);
+            torusGeom.translate(0, 0, baseZ + totalH + ringR * 0.78);
+            group.add(new THREE.Mesh(torusGeom));
+
+            return group;
+        }
+
+        function buildOrnamentParts(params) {
+            const {
+                diameter, bodyHeight, flatBaseDiam, icicleDrop,
+                texType, texCount, texDepth, texTwist,
+                colorBot, colorTop, capColor,
+                threadTurns, threadPitch, threadDepth, snapClearance,
+                capDiam, capHeight, loopSize, wall,
+                wireframe, isSectionCut, screwCrown
+            } = params;
+
+            const outerR = diameter / 2;
+            const flatBaseR = Math.min(diameter * 0.42, flatBaseDiam / 2);
+            const capR = Math.min(diameter * 0.35, capDiam / 2);
+
+            const zBotSphere = Math.sqrt(Math.max(1, outerR * outerR - flatBaseR * flatBaseR));
+            const zTopSphere = Math.sqrt(Math.max(1, outerR * outerR - capR * capR));
+            const splitZ = zBotSphere + icicleDrop;
+            const splitT = Math.max(0.15, Math.min(0.85, splitZ / Math.max(1, bodyHeight)));
+
+            const dims = {
+                outerR, bodyHeight, flatBaseR, capR, icicleDrop, splitT, splitZ
+            };
+
+            const radialSegs = 96;
+            const verticalSegs = 68;
+
+            function evalRibDelta(t, theta) {
+                if (texType === 'smooth') return 0;
+                const distFromSplit = Math.abs(t - splitT);
+                const splitFade = Math.min(1, Math.max(0, (distFromSplit - 0.025) / 0.07));
+                const poleFade = Math.sin(Math.PI * Math.max(0, Math.min(1, t)));
+                const env = splitFade * Math.pow(poleFade, 0.45);
+                if (env <= 1e-4) return 0;
+
+                if (texType === 'ribs') {
+                    return Math.cos(theta * texCount) * texDepth * env;
+                } else if (texType === 'twist') {
+                    const twistRad = (texTwist * Math.PI) / 180;
+                    const spiralPhase = theta * texCount + (t - splitT) * twistRad * 3.2;
+                    return Math.cos(spiralPhase) * texDepth * 1.35 * env;
+                } else if (texType === 'diamond') {
+                    const waveA = Math.sin(theta * texCount + t * Math.PI * texCount * 0.5);
+                    const waveB = Math.sin(theta * texCount - t * Math.PI * texCount * 0.5);
+                    return (waveA * waveB) * texDepth * 1.25 * env;
+                } else if (texType === 'waves') {
+                    return Math.sin(t * Math.PI * texCount) * texDepth * 0.85 * env;
+                }
+                return 0;
+            }
+
+            // Paramètres géométriques du filetage central
+            const equatorInnerR = Math.max(6, outerR - wall);
+            const maleOuterPeakR = equatorInnerR - snapClearance;
+            const maleRootR = Math.max(5, maleOuterPeakR - threadDepth);
+            const maleInnerR = Math.max(3.5, maleRootR - Math.max(1.4, wall * 0.85));
+
+            const effectivePitch = threadPitch;
+            const threadZoneH = Math.max(2.5, threadTurns * effectivePitch);
+            const maleThreadStart = splitZ + 1.0;
+            const neckTotalH = threadZoneH + 2.2;
+
+            Object.assign(dims, {
+                wall, splitT, splitZ, icicleDrop, snapClearance,
+                maleRootR, maleInnerR, maleThreadStart, threadZoneH,
+                neckTotalH, effectivePitch, threadDepth
+            });
+
+            const matProps = {
+                roughness: 0.34,
+                metalness: 0.06,
+                wireframe,
+                clippingPlanes: isSectionCut ? [clipPlane] : [],
+                clipShadows: true,
+                side: THREE.DoubleSide
+            };
+
+            const matBot = new THREE.MeshStandardMaterial({ ...matProps, color: colorBot });
+            const matTop = new THREE.MeshStandardMaterial({ ...matProps, color: colorTop });
+            const matCap = new THREE.MeshStandardMaterial({ ...matProps, color: capColor });
+
+            // 1. PARTIE BASSE + FILETAGE MÂLE UNIFIÉ
+            const botGroup = new THREE.Group();
+            const botGeom = buildUnifiedLowerPartGeometry(dims, evalRibDelta, radialSegs, verticalSegs);
+            const botMesh = new THREE.Mesh(botGeom, matBot);
+            botMesh.castShadow = true;
+            botMesh.receiveShadow = true;
+            botGroup.add(botMesh);
+
+            // 2. PARTIE HAUTE + TARAUDAGE FEMELLE INTÉRIEUR
+            const topGroup = new THREE.Group();
+            const topSteps = Math.max(48, Math.floor(verticalSegs * (1 - splitT) * 1.6));
+            const femaleMinR = maleRootR + snapClearance;
+            const femaleMaxR = femaleMinR + threadDepth;
+            const femaleCavityH = neckTotalH + 0.6;
+
+            const topNodes = [];
+            // Échantillonnage resserré vers le sommet (courbe sinusoïdale) pour un arrondi sphérique parfait
+            for (let i = 0; i <= topSteps; i++) {
+                const s = i / topSteps;
+                const easedS = Math.sin((s * Math.PI) / 2);
+                const z = splitZ + easedS * (bodyHeight - splitZ);
+                const t = z / Math.max(1, bodyHeight);
+                topNodes.push({ z, rType: 'outer', t });
+            }
+            // Fermeture supérieure
+            topNodes.push({ z: bodyHeight, rType: 'fixed', rVal: 0.35 });
+
+            const outerTopCount = topNodes.length;
+
+            // Cavité intérieure taraudée + dôme interne
+            const threadSteps = Math.max(28, Math.round(threadZoneH * 5));
+            const innerCavityTopZ = splitZ + femaleCavityH;
+            topNodes.push({ z: splitZ, rType: 'fixed', rVal: femaleMinR + 0.35 });
+            topNodes.push({ z: maleThreadStart, rType: 'fixed', rVal: femaleMinR });
+            for (let i = 1; i <= threadSteps; i++) {
+                const z = maleThreadStart + (i / threadSteps) * threadZoneH;
+                topNodes.push({ z, rType: 'femaleThread', zVal: z });
+            }
+            topNodes.push({ z: innerCavityTopZ, rType: 'fixed', rVal: femaleMinR });
+
+            // Rejoint la paroi interne de la coque uniquement là où le rayon intérieur reste strictement inférieur au rayon extérieur
+            const innerCeilingZ = Math.max(innerCavityTopZ, bodyHeight - wall);
+            for (let i = 0; i <= topSteps; i++) {
+                const s = i / topSteps;
+                const easedS = Math.sin((s * Math.PI) / 2);
+                const z = splitZ + easedS * (bodyHeight - splitZ);
+                if (z > innerCavityTopZ && z <= innerCeilingZ) {
+                    const t = z / Math.max(1, bodyHeight);
+                    const extR = evalOuterRadius(t, dims);
+                    if (extR - wall > 1.2) {
+                        topNodes.push({ z, rType: 'inner', t });
+                    }
+                }
+            }
+            const actualInnerTopZ = topNodes[topNodes.length - 1].z;
+            topNodes.push({ z: actualInnerTopZ, rType: 'fixed', rVal: 0.35 });
+
+            const topPos = [];
+            const topIdx = [];
+            const stride = radialSegs + 1;
+
+            for (let p = 0; p < topNodes.length; p++) {
+                const node = topNodes[p];
+                for (let s = 0; s <= radialSegs; s++) {
+                    const theta = (s / radialSegs) * Math.PI * 2;
+                    let r = 0;
+                    if (node.rType === 'outer') {
+                        r = evalOuterRadius(node.t, dims) + evalRibDelta(node.t, theta);
+                    } else if (node.rType === 'inner') {
+                        const baseR = Math.max(0.6, evalOuterRadius(node.t, dims) - wall);
+                        r = baseR + evalRibDelta(node.t, theta);
+                    } else if (node.rType === 'femaleThread') {
+                        const z = node.zVal;
+                        const disp = getThreadProfile(theta, z - maleThreadStart, threadZoneH, effectivePitch, threadDepth);
+                        r = femaleMinR + disp;
+                    } else {
+                        r = node.rVal;
+                    }
+                    r = Math.max(0.35, r);
+                    topPos.push(r * Math.cos(theta), r * Math.sin(theta), node.z);
+                }
+            }
+
+            // Enveloppe extérieure haute
+            for (let p = 0; p < outerTopCount - 1; p++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = p * stride + s;
+                    const b = a + 1;
+                    const c = (p + 1) * stride + s;
+                    const d = c + 1;
+                    topIdx.push(a, b, d);
+                    topIdx.push(a, d, c);
+                }
+            }
+
+            // Couronne annulaire équatoriale (entre paroi ext splitZ et entrée taraudage)
+            for (let s = 0; s < radialSegs; s++) {
+                const outA = s;
+                const outB = s + 1;
+                const inA = outerTopCount * stride + s;
+                const inB = outerTopCount * stride + s + 1;
+                topIdx.push(outA, inB, outB);
+                topIdx.push(outA, inA, inB);
+            }
+
+            // Enveloppe intérieure haute (normales vers l'intérieur)
+            for (let p = outerTopCount; p < topNodes.length - 1; p++) {
+                for (let s = 0; s < radialSegs; s++) {
+                    const a = p * stride + s;
+                    const b = a + 1;
+                    const c = (p + 1) * stride + s;
+                    const d = c + 1;
+                    topIdx.push(a, d, b);
+                    topIdx.push(a, c, d);
+                }
+            }
+
+            // Fermeture disque sommet et plafond interne
+            const topCapCenter = topPos.length / 3;
+            topPos.push(0, 0, bodyHeight);
+            const topOuterLast = (outerTopCount - 1) * stride;
+            for (let s = 0; s < radialSegs; s++) topIdx.push(topCapCenter, topOuterLast + s, topOuterLast + s + 1);
+
+            const inTopCenter = topPos.length / 3;
+            topPos.push(0, 0, actualInnerTopZ);
+            const topInnerLast = (topNodes.length - 1) * stride;
+            for (let s = 0; s < radialSegs; s++) topIdx.push(inTopCenter, topInnerLast + s + 1, topInnerLast + s);
+
+            const topGeom = new THREE.BufferGeometry();
+            topGeom.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+            topGeom.setIndex(topIdx);
+            topGeom.computeVertexNormals();
+            const topMesh = new THREE.Mesh(topGeom, matTop);
+            topMesh.castShadow = true;
+            topMesh.receiveShadow = true;
+            topGroup.add(topMesh);
+
+            // 3. COURONNE & ANNEAU (Vissable ou intégrée)
+            const crownGroup = new THREE.Group();
+            if (screwCrown) {
+                const bossGeom = createTopCrownBossGeometry(capR, capHeight, bodyHeight, snapClearance, radialSegs);
+                const bossMesh = new THREE.Mesh(bossGeom, matTop);
+                bossMesh.castShadow = true;
+                bossMesh.receiveShadow = true;
+                topGroup.add(bossMesh);
+
+                const screwCrownObj = createThreadedCrownAndLoopGeometry(capR, capHeight, loopSize, bodyHeight, snapClearance, radialSegs);
+                screwCrownObj.traverse(c => {
+                    if (c.isMesh) {
+                        c.material = matCap;
+                        c.castShadow = true;
+                        c.receiveShadow = true;
+                    }
+                });
+                crownGroup.add(screwCrownObj);
+            } else {
+                const fixedCrownObj = createCrownAndLoopGeometry(capR, capHeight, loopSize, bodyHeight, radialSegs);
+                fixedCrownObj.traverse(c => {
+                    if (c.isMesh) {
+                        c.material = matCap;
+                        c.castShadow = true;
+                        c.receiveShadow = true;
+                    }
+                });
+                topGroup.add(fixedCrownObj);
+            }
+
+            return {
+                botGroup,
+                topGroup,
+                crownGroup,
+                outerR,
+                bodyHeight,
+                splitZ,
+                capR,
+                icicleDrop,
+                splitActive: true
+            };
+        }
+
+        function applyViewLayout() {
+            if (!cachedParts || !bottomPartGroup || !topPartGroup) return;
+            const { outerR, bodyHeight, splitZ, capR, icicleDrop } = cachedParts;
+
+            if (state.viewMode === 'preview') {
+                // Orientation verticale (axe Z du maillage -> axe Y de la scène)
+                bottomPartGroup.rotation.set(-Math.PI / 2, 0, 0);
+                bottomPartGroup.position.set(0, 0, 0);
+
+                const explodeOffset = state.splitExploded ? Math.max(18, bodyHeight * 0.34) : 0;
+                topPartGroup.rotation.set(-Math.PI / 2, 0, 0);
+                topPartGroup.position.set(0, explodeOffset, 0);
+
+                if (crownPartGroup) {
+                    const crownOffset = explodeOffset + (state.screwCrown && state.crownExploded ? 16 : 0);
+                    crownPartGroup.rotation.set(-Math.PI / 2, 0, 0);
+                    crownPartGroup.position.set(0, crownOffset, 0);
+                }
+            } else {
+                // MODE PLATEAU 3D : toutes les pièces posées à plat sur y = 0 sans support
+                const sep = outerR + 10;
+
+                if (icicleDrop > 0.5) {
+                    // Avec pointe glaçon : on retourne la partie basse (face filetée vers le plateau)
+                    bottomPartGroup.rotation.set(Math.PI / 2, 0, 0);
+                    bottomPartGroup.position.set(-sep, splitZ, 0);
+                } else {
+                    bottomPartGroup.rotation.set(-Math.PI / 2, 0, 0);
+                    bottomPartGroup.position.set(-sep, 0, 0);
+                }
+
+                // Partie haute retournée (sommet plat sur y = 0, ouverture filetée vers le haut)
+                topPartGroup.rotation.set(Math.PI / 2, 0, 0);
+                topPartGroup.position.set(sep, bodyHeight, 0);
+
+                if (crownPartGroup) {
+                    crownPartGroup.rotation.set(-Math.PI / 2, 0, 0);
+                    crownPartGroup.position.set(0, -bodyHeight, outerR + capR + 10);
+                }
+            }
+        }
+
+        function generateModels() {
+            const params = {
+                diameter: parseFloat(document.getElementById('inp-diameter').value) || 72,
+                bodyHeight: parseFloat(document.getElementById('inp-height').value) || 68.5,
+                flatBaseDiam: parseFloat(document.getElementById('inp-flat-base').value) || 20,
+                icicleDrop: parseFloat(document.getElementById('inp-icicle-drop').value) || 0,
+                texType: document.getElementById('inp-tex-type').value,
+                texCount: parseInt(document.getElementById('inp-tex-count').value, 10) || 18,
+                texDepth: parseFloat(document.getElementById('inp-tex-depth').value) || 1.2,
+                texTwist: parseFloat(document.getElementById('inp-tex-twist').value) || 180,
+                colorBot: document.getElementById('inp-color-bot').value,
+                colorTop: document.getElementById('inp-color-top').value,
+                capColor: document.getElementById('inp-cap-color').value,
+                threadTurns: parseFloat(document.getElementById('inp-thread-turns').value) || 1.5,
+                threadPitch: parseFloat(document.getElementById('inp-thread-pitch').value) || 3.6,
+                threadDepth: parseFloat(document.getElementById('inp-thread-depth').value) || 1.2,
+                snapClearance: parseFloat(document.getElementById('inp-snap-clearance').value) || 0.35,
+                capDiam: parseFloat(document.getElementById('inp-cap-diam').value) || 18,
+                capHeight: parseFloat(document.getElementById('inp-cap-height').value) || 8,
+                loopSize: parseFloat(document.getElementById('inp-loop-size').value) || 10,
+                wall: parseFloat(document.getElementById('inp-wall').value) || 2.2,
+                wireframe: document.getElementById('chk-wireframe').checked,
+                isSectionCut: state.isSectionCut,
+                screwCrown: state.screwCrown
+            };
+
+            while (ornamentGroup.children.length > 0) {
+                const child = ornamentGroup.children[0];
+                ornamentGroup.remove(child);
+                child.traverse(c => {
+                    if (c.geometry) c.geometry.dispose();
+                    if (c.material) c.material.dispose();
+                });
+            }
+
+            cachedParts = buildOrnamentParts(params);
+            bottomPartGroup = cachedParts.botGroup;
+            topPartGroup = cachedParts.topGroup;
+            crownPartGroup = cachedParts.crownGroup;
+
+            ornamentGroup.add(bottomPartGroup);
+            ornamentGroup.add(topPartGroup);
+            if (state.screwCrown) {
+                ornamentGroup.add(crownPartGroup);
+            }
+
+            applyViewLayout();
+            updateCutawayPlane();
+
+            // Statistiques triangles, poids PLA et durée estimée
+            let triCount = 0;
+            ornamentGroup.traverse(c => {
+                if (c.isMesh && c.geometry) {
+                    const idx = c.geometry.index;
+                    triCount += idx ? idx.count / 3 : c.geometry.attributes.position.count / 3;
+                }
+            });
+            document.getElementById('poly-count').textContent = `${Math.round(triCount).toLocaleString('fr-FR')} triangles`;
+
+            const approxSurfaceMm2 = Math.PI * params.diameter * params.bodyHeight * 0.95;
+            const volCm3 = (approxSurfaceMm2 * params.wall) / 1000 + 2.4;
+            const weightG = Math.max(4, Math.round(volCm3 * 1.24));
+            const printMin = Math.max(18, Math.round(weightG * 2.6 + params.bodyHeight * 0.35));
+            const hrs = Math.floor(printMin / 60);
+            const mins = printMin % 60;
+
+            document.getElementById('est-weight').innerHTML = `<span>~${weightG} g PLA</span>`;
+            document.getElementById('est-time').innerHTML = `<span>${hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`}</span>`;
+        }
+
+        // ==========================================
+        // 7. INTERFACE UTILISATEUR
+        // ==========================================
+        function syncSplitButtons() {
+            const activeCls = 'py-1.5 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition';
+            const inactiveCls = 'py-1.5 rounded-full transition text-slate-700 dark:text-slate-200';
+            const activeClipCls = 'py-1 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition';
+            const inactiveClipCls = 'py-1 rounded-full transition text-slate-700 dark:text-slate-200';
+
+            document.getElementById('btn-split-closed').className = !state.splitExploded ? activeCls : inactiveCls;
+            document.getElementById('btn-split-exploded').className = state.splitExploded ? activeCls : inactiveCls;
+            document.getElementById('btn-clip-closed').className = !state.splitExploded ? activeClipCls : inactiveClipCls;
+            document.getElementById('btn-clip-exploded').className = state.splitExploded ? activeClipCls : inactiveClipCls;
+        }
+
+        function refreshValueLabels() {
+            document.getElementById('val-diameter').textContent = `${(+document.getElementById('inp-diameter').value).toFixed(1)} mm`;
+            document.getElementById('val-height').textContent = `${(+document.getElementById('inp-height').value).toFixed(1)} mm`;
+            document.getElementById('val-flat-base').textContent = `${(+document.getElementById('inp-flat-base').value).toFixed(1)} mm`;
+            document.getElementById('val-icicle-drop').textContent = `${(+document.getElementById('inp-icicle-drop').value).toFixed(1)} mm`;
+            document.getElementById('val-tex-count').textContent = document.getElementById('inp-tex-count').value;
+            document.getElementById('val-tex-depth').textContent = `${(+document.getElementById('inp-tex-depth').value).toFixed(1)} mm`;
+            document.getElementById('val-tex-twist').textContent = `${document.getElementById('inp-tex-twist').value}°`;
+            document.getElementById('val-thread-turns').textContent = `${(+document.getElementById('inp-thread-turns').value).toFixed(2)} tours`;
+            document.getElementById('val-thread-pitch').textContent = `${(+document.getElementById('inp-thread-pitch').value).toFixed(1)} mm`;
+            document.getElementById('val-thread-depth').textContent = `${(+document.getElementById('inp-thread-depth').value).toFixed(1)} mm`;
+            document.getElementById('val-snap-clearance').textContent = `${(+document.getElementById('inp-snap-clearance').value).toFixed(2)} mm`;
+            document.getElementById('val-cap-diam').textContent = `${(+document.getElementById('inp-cap-diam').value).toFixed(1)} mm`;
+            document.getElementById('val-cap-height').textContent = `${(+document.getElementById('inp-cap-height').value).toFixed(1)} mm`;
+            document.getElementById('val-loop-size').textContent = `${(+document.getElementById('inp-loop-size').value).toFixed(1)} mm`;
+            document.getElementById('val-wall').textContent = `${(+document.getElementById('inp-wall').value).toFixed(1)} mm`;
+        }
+
+        // ==========================================
+        // 8. EXPORTATION STL
+        // ==========================================
+        function exportGroupToSTL(groupObj, filename) {
+            if (!groupObj) return;
+            const exporter = new THREE.STLExporter();
+            const exportScene = new THREE.Scene();
+
+            groupObj.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const g = child.geometry.clone();
+                    exportScene.add(new THREE.Mesh(g));
+                }
+            });
+
+            const result = exporter.parse(exportScene, { binary: true });
+            const blob = new Blob([result], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exporté : ${filename}`);
+        }
+
+        function exportTopFlippedSTL(filename) {
+            if (!topPartGroup || !cachedParts) return;
+            const exporter = new THREE.STLExporter();
+            const exportScene = new THREE.Scene();
+            const splitZ = cachedParts.splitZ;
+
+            topPartGroup.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const g = child.geometry.clone();
+                    g.translate(0, 0, -splitZ);
+                    g.rotateX(Math.PI);
+                    exportScene.add(new THREE.Mesh(g));
+                }
+            });
+
+            const result = exporter.parse(exportScene, { binary: true });
+            const blob = new Blob([result], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exporté : ${filename}`);
+        }
+
+        function exportCrownSTL(filename) {
+            if (!crownPartGroup || !cachedParts) return;
+            const exporter = new THREE.STLExporter();
+            const exportScene = new THREE.Scene();
+            const bodyHeight = cachedParts.bodyHeight;
+
+            crownPartGroup.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const g = child.geometry.clone();
+                    g.translate(0, 0, -bodyHeight);
+                    exportScene.add(new THREE.Mesh(g));
+                }
+            });
+
+            const result = exporter.parse(exportScene, { binary: true });
+            const blob = new Blob([result], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exporté : ${filename}`);
+        }
+
+        function exportPlateSTL() {
+            if (!bottomPartGroup || !topPartGroup || !cachedParts) return;
+            const exporter = new THREE.STLExporter();
+            const exportScene = new THREE.Scene();
+            const sep = cachedParts.outerR + 10;
+            const splitZ = cachedParts.splitZ;
+            const bodyHeight = cachedParts.bodyHeight;
+
+            bottomPartGroup.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const g = child.geometry.clone();
+                    g.translate(-sep, 0, 0);
+                    exportScene.add(new THREE.Mesh(g));
+                }
+            });
+
+            topPartGroup.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const g = child.geometry.clone();
+                    g.translate(0, 0, -splitZ);
+                    g.rotateX(Math.PI);
+                    g.translate(sep, 0, 0);
+                    exportScene.add(new THREE.Mesh(g));
+                }
+            });
+
+            if (state.screwCrown && crownPartGroup) {
+                crownPartGroup.traverse((child) => {
+                    if (child.isMesh && child.geometry) {
+                        const g = child.geometry.clone();
+                        g.translate(0, 0, -bodyHeight);
+                        g.translate(0, -(cachedParts.outerR + cachedParts.capR + 10), 0);
+                        exportScene.add(new THREE.Mesh(g));
+                    }
+                });
+            }
+
+            const result = exporter.parse(exportScene, { binary: true });
+            const blob = new Blob([result], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = state.screwCrown ? 'boule_noel_3_parties_plateau.stl' : 'boule_noel_2_parties_plateau.stl';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exporté : ${a.download}`);
+        }
+
+        // ==========================================
+        // 9. ÉCOUTEURS D'ÉVÉNEMENTS & BOUCLE D'ANIMATION
+        // ==========================================
+        document.querySelectorAll('.accordion-trigger').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = document.getElementById(btn.dataset.target);
+                const arrow = btn.querySelector('.accordion-arrow');
+                target.classList.toggle('open');
+                arrow.classList.toggle('open');
+            });
+        });
+
+        [
+            'inp-diameter', 'inp-height', 'inp-flat-base', 'inp-icicle-drop',
+            'inp-tex-count', 'inp-tex-depth', 'inp-tex-twist',
+            'inp-thread-turns', 'inp-thread-pitch', 'inp-thread-depth',
+            'inp-snap-clearance', 'inp-cap-diam', 'inp-cap-height', 'inp-loop-size', 'inp-wall'
+        ].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                if (id === 'inp-diameter' || id === 'inp-flat-base' || id === 'inp-cap-diam' || id === 'inp-icicle-drop') {
+                    const d = parseFloat(document.getElementById('inp-diameter').value) || 72;
+                    const fb = parseFloat(document.getElementById('inp-flat-base').value) || 20;
+                    const cd = parseFloat(document.getElementById('inp-cap-diam').value) || 18;
+                    const drop = parseFloat(document.getElementById('inp-icicle-drop').value) || 0;
+                    document.getElementById('inp-height').value = getSphericalBodyHeight(d, fb, cd, drop);
+                }
+                refreshValueLabels();
+                generateModels();
+            });
+        });
+
+        document.getElementById('inp-tex-type').addEventListener('change', (e) => {
+            const val = e.target.value;
+            document.getElementById('tex-params-wrap').classList.toggle('hidden', val === 'smooth');
+            document.getElementById('tex-twist-wrap').classList.toggle('hidden', val !== 'twist');
+            generateModels();
+        });
+
+        document.getElementById('inp-color-bot').addEventListener('input', generateModels);
+        document.getElementById('inp-color-top').addEventListener('input', generateModels);
+        document.getElementById('inp-cap-color').addEventListener('input', generateModels);
+
+        document.getElementById('chk-screw-crown').addEventListener('change', (e) => {
+            state.screwCrown = e.target.checked;
+            document.getElementById('crown-explode-wrap').classList.toggle('hidden', !state.screwCrown);
+            document.getElementById('btn-export-crown').classList.toggle('hidden', !state.screwCrown);
+            document.getElementById('lbl-export-plate').textContent = state.screwCrown
+                ? 'Plateau 3 parties (.STL)'
+                : 'Plateau 2 parties (.STL)';
+            generateModels();
+        });
+
+        document.getElementById('chk-crown-exploded').addEventListener('change', (e) => {
+            state.crownExploded = e.target.checked;
+            applyViewLayout();
+            updateCutawayPlane();
+        });
+
+        document.getElementById('btn-split-closed').addEventListener('click', () => {
+            state.splitExploded = false;
+            syncSplitButtons();
+            applyViewLayout();
+            updateCutawayPlane();
+        });
+        document.getElementById('btn-split-exploded').addEventListener('click', () => {
+            state.splitExploded = true;
+            syncSplitButtons();
+            applyViewLayout();
+            updateCutawayPlane();
+        });
+        document.getElementById('btn-clip-closed').addEventListener('click', () => {
+            state.splitExploded = false;
+            syncSplitButtons();
+            applyViewLayout();
+            updateCutawayPlane();
+        });
+        document.getElementById('btn-clip-exploded').addEventListener('click', () => {
+            state.splitExploded = true;
+            syncSplitButtons();
+            applyViewLayout();
+            updateCutawayPlane();
+        });
+
+        document.querySelectorAll('.view-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.view-mode-btn').forEach(b => {
+                    b.className = 'view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition';
+                });
+                btn.className = 'view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition';
+                state.viewMode = btn.dataset.mode;
+                if (state.viewMode === 'plate') {
+                    ornamentGroup.rotation.y = 0;
+                }
+                applyViewLayout();
+                updateCutawayPlane();
+            });
+        });
+
+        document.getElementById('chk-rotate').addEventListener('change', (e) => {
+            state.autoRotate = e.target.checked;
+        });
+
+        document.getElementById('chk-wireframe').addEventListener('change', generateModels);
+
+        document.getElementById('chk-section').addEventListener('change', (e) => {
+            state.isSectionCut = e.target.checked;
+            document.getElementById('clip-slider-panel').classList.toggle('hidden', !state.isSectionCut);
+            generateModels();
+        });
+
+        document.getElementById('inp-clip-pos').addEventListener('input', updateCutawayPlane);
+        document.getElementById('inp-clip-rot').addEventListener('input', updateCutawayPlane);
+
+        const prefsModal = document.getElementById('prefs-modal');
+        document.getElementById('btn-prefs').addEventListener('click', () => prefsModal.classList.remove('hidden'));
+        document.getElementById('btn-close-prefs').addEventListener('click', () => prefsModal.classList.add('hidden'));
+        document.getElementById('btn-save-prefs').addEventListener('click', () => prefsModal.classList.add('hidden'));
+
+        document.getElementById('pref-theme').addEventListener('change', (e) => {
+            state.theme = e.target.value;
+            applyTheme();
+        });
+        document.getElementById('pref-plate').addEventListener('change', (e) => {
+            state.plateSize = parseInt(e.target.value, 10) || 256;
+            rebuildBuildPlateGrid();
+        });
+
+        const helpModal = document.getElementById('help-modal');
+        document.getElementById('btn-help').addEventListener('click', () => helpModal.classList.remove('hidden'));
+        document.getElementById('btn-close-help').addEventListener('click', () => helpModal.classList.add('hidden'));
+        document.getElementById('btn-close-help-bottom').addEventListener('click', () => helpModal.classList.add('hidden'));
+
+        document.getElementById('btn-export-bot').addEventListener('click', () => exportGroupToSTL(bottomPartGroup, 'boule_noel_partie1_bas.stl'));
+        document.getElementById('btn-export-top').addEventListener('click', () => exportTopFlippedSTL('boule_noel_partie2_haut.stl'));
+        document.getElementById('btn-export-crown').addEventListener('click', () => exportCrownSTL('boule_noel_partie3_couronne.stl'));
+        document.getElementById('btn-export-plate').addEventListener('click', exportPlateSTL);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (state.autoRotate && state.viewMode === 'preview') {
+                ornamentGroup.rotation.y += 0.005;
+                if (state.isSectionCut) {
+                    updateCutawayPlane();
+                }
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            const d = parseFloat(document.getElementById('inp-diameter').value) || 72;
+            const fb = parseFloat(document.getElementById('inp-flat-base').value) || 20;
+            const cd = parseFloat(document.getElementById('inp-cap-diam').value) || 18;
+            document.getElementById('inp-height').value = getSphericalBodyHeight(d, fb, cd);
+
+            applyTheme();
+            refreshValueLabels();
+            syncSplitButtons();
+            generateModels();
+            animate();
+        };
+    </script>
+</body>
+</html>
