@@ -3,633 +3,833 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Boule de Noël</title>
+    <title>Boule de Noël — Studio 3D</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class'
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Inter', 'system-ui', 'sans-serif'],
+                        mono: ['"SF Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+                    }
+                }
+            }
         };
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
+        /* =========================================================
+           APPLE HIG DESIGN TOKENS & LIQUID GLASS MATERIALS
+           ========================================================= */
         :root {
-            --accent: #0d9488;
-            --accent-hover: #0f766e;
+            --accent: #007aff;
+            --accent-hover: #0062cc;
+            --accent-soft: rgba(0, 122, 255, 0.14);
+            --glass-bg: rgba(255, 255, 255, 0.72);
+            --glass-bg-elevated: rgba(255, 255, 255, 0.84);
+            --glass-section: rgba(255, 255, 255, 0.48);
+            --glass-border: rgba(255, 255, 255, 0.78);
+            --hairline: rgba(15, 23, 42, 0.09);
+            --text-primary: #1d1d1f;
+            --text-secondary: #515154;
+            --text-tertiary: #6e6e73;
+            --bg-canvas: #f2f3f7;
+            --control-track: rgba(120, 120, 128, 0.22);
         }
+
+        html.dark {
+            --accent: #0a84ff;
+            --accent-hover: #409cff;
+            --accent-soft: rgba(10, 132, 255, 0.22);
+            --glass-bg: rgba(28, 28, 30, 0.68);
+            --glass-bg-elevated: rgba(44, 44, 46, 0.78);
+            --glass-section: rgba(44, 44, 46, 0.42);
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --hairline: rgba(255, 255, 255, 0.10);
+            --text-primary: #f5f5f7;
+            --text-secondary: #aeaeb2;
+            --text-tertiary: #8e8e93;
+            --bg-canvas: #0b0c10;
+            --control-track: rgba(120, 120, 128, 0.36);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
         body {
-            font-family: 'Montserrat', sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
             margin: 0;
             overflow: hidden;
-        }
-        .macos-wallpaper {
-            background-color: #eef2f9;
-        }
-        body:not(.theme-light) .macos-wallpaper,
-        body:not(.theme-light) {
-            background-color: #070b14;
-        }
-        body.theme-light {
-            background-color: #eef2f9;
+            font-size: 13px;
+            line-height: 1.38;
         }
 
-        @keyframes waveFloat1 {
-            0%, 100% { transform: translate3d(-12%, -8%, 0) rotate(0deg) scale(1); }
-            33% { transform: translate3d(24%, 14%, 0) rotate(22deg) scale(1.18); }
-            66% { transform: translate3d(6%, 26%, 0) rotate(-14deg) scale(0.94); }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
         }
-        @keyframes waveFloat2 {
-            0%, 100% { transform: translate3d(10%, 8%, 0) rotate(0deg) scale(1.08); }
-            33% { transform: translate3d(-26%, -12%, 0) rotate(-25deg) scale(0.92); }
-            66% { transform: translate3d(-10%, 22%, 0) rotate(18deg) scale(1.15); }
+
+        /* Arrière-plan atmosphérique subtil (Apple Wallpaper Depth) */
+        @keyframes ambientDrift1 {
+            0%, 100% { transform: translate3d(-6%, -4%, 0) scale(1); }
+            50% { transform: translate3d(8%, 6%, 0) scale(1.08); }
         }
-        @keyframes waveFloat3 {
-            0%, 100% { transform: translate3d(-10%, 10%, 0) rotate(-8deg) scale(1); }
-            50% { transform: translate3d(22%, -24%, 0) rotate(24deg) scale(1.2); }
+        @keyframes ambientDrift2 {
+            0%, 100% { transform: translate3d(6%, 4%, 0) scale(1.04); }
+            50% { transform: translate3d(-8%, -6%, 0) scale(0.96); }
         }
-        .bg-wave-layer {
+
+        .bg-ambient-layer {
             position: fixed;
             inset: 0;
-            overflow: hidden;
             pointer-events: none;
             z-index: 0;
+            overflow: hidden;
         }
-        .bg-wave {
+        .bg-orb {
             position: absolute;
-            border-radius: 42% 58% 63% 37% / 45% 38% 62% 55%;
-            filter: blur(55px);
+            border-radius: 9999px;
+            filter: blur(80px);
+            opacity: 0.42;
             will-change: transform;
         }
-        .bg-wave-1 {
-            top: -12%;
-            left: -8%;
-            width: 56vw;
-            height: 56vw;
-            min-width: 380px;
-            min-height: 380px;
-            background: linear-gradient(135deg, rgba(14, 165, 233, 0.46), rgba(20, 184, 166, 0.42));
-            animation: waveFloat1 11s ease-in-out infinite;
+        html.dark .bg-orb {
+            opacity: 0.28;
         }
-        .bg-wave-2 {
-            top: 12%;
-            right: -10%;
-            width: 60vw;
+        .bg-orb-1 {
+            top: -15%;
+            left: -10%;
+            width: 52vw;
             height: 52vw;
-            min-width: 400px;
-            min-height: 360px;
-            background: linear-gradient(225deg, rgba(225, 29, 72, 0.36), rgba(245, 158, 11, 0.38));
-            animation: waveFloat2 13s ease-in-out infinite;
+            background: radial-gradient(circle, rgba(10, 132, 255, 0.35), rgba(94, 92, 230, 0.08) 70%);
+            animation: ambientDrift1 18s ease-in-out infinite;
         }
-        .bg-wave-3 {
-            bottom: -16%;
-            left: 12%;
-            width: 64vw;
-            height: 48vw;
-            min-width: 420px;
-            min-height: 340px;
-            background: linear-gradient(45deg, rgba(13, 148, 136, 0.44), rgba(79, 70, 229, 0.42));
-            animation: waveFloat3 15s ease-in-out infinite;
-        }
-        body.theme-light .bg-wave-1 {
-            background: linear-gradient(135deg, rgba(14, 165, 233, 0.58), rgba(20, 184, 166, 0.52));
-        }
-        body.theme-light .bg-wave-2 {
-            background: linear-gradient(225deg, rgba(244, 63, 94, 0.42), rgba(251, 191, 36, 0.48));
-        }
-        body.theme-light .bg-wave-3 {
-            background: linear-gradient(45deg, rgba(16, 185, 129, 0.52), rgba(99, 102, 241, 0.48));
+        .bg-orb-2 {
+            bottom: -18%;
+            right: -8%;
+            width: 55vw;
+            height: 55vw;
+            background: radial-gradient(circle, rgba(225, 29, 72, 0.24), rgba(245, 158, 11, 0.06) 70%);
+            animation: ambientDrift2 22s ease-in-out infinite;
         }
 
+        @media (prefers-reduced-motion: reduce) {
+            .bg-orb { animation: none !important; }
+            * { transition-duration: 0.01ms !important; }
+        }
+
+        /* Surfaces Liquid Glass (Vibrancy & Specular Rim) */
         .liquid-glass {
-            background: linear-gradient(145deg, rgba(30, 41, 59, 0.58) 0%, rgba(15, 23, 42, 0.40) 100%);
-            backdrop-filter: blur(38px) saturate(205%) contrast(108%);
-            -webkit-backdrop-filter: blur(38px) saturate(205%) contrast(108%);
-            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: var(--glass-bg);
+            backdrop-filter: blur(36px) saturate(185%);
+            -webkit-backdrop-filter: blur(36px) saturate(185%);
+            border: 1px solid var(--glass-border);
             box-shadow:
-                0 20px 44px -8px rgba(0, 0, 0, 0.55),
-                inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.28),
-                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08);
+                0 20px 48px -12px rgba(0, 0, 0, 0.16),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
         }
-        body.theme-light .liquid-glass {
-            background: linear-gradient(145deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.38) 100%);
-            backdrop-filter: blur(36px) saturate(210%) contrast(106%);
-            -webkit-backdrop-filter: blur(36px) saturate(210%) contrast(106%);
-            border: 1px solid rgba(255, 255, 255, 0.85);
+        html.dark .liquid-glass {
             box-shadow:
-                0 16px 40px -8px rgba(15, 23, 42, 0.12),
-                inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.95),
-                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.4);
-        }
-
-        .liquid-glass-subtle {
-            background: linear-gradient(160deg, rgba(51, 65, 85, 0.44) 0%, rgba(15, 23, 42, 0.30) 100%);
-            backdrop-filter: blur(28px) saturate(195%);
-            -webkit-backdrop-filter: blur(28px) saturate(195%);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow:
-                0 8px 24px -4px rgba(0, 0, 0, 0.35),
-                inset 0 1px 0 0 rgba(255, 255, 255, 0.20);
-        }
-        body.theme-light .liquid-glass-subtle {
-            background: linear-gradient(160deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.28) 100%);
-            backdrop-filter: blur(28px) saturate(195%);
-            -webkit-backdrop-filter: blur(28px) saturate(195%);
-            border: 1px solid rgba(255, 255, 255, 0.72);
-            box-shadow:
-                0 6px 20px -4px rgba(15, 23, 42, 0.06),
-                inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+                0 24px 54px -12px rgba(0, 0, 0, 0.62),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
         }
 
         .liquid-pill {
-            background: linear-gradient(180deg, rgba(51, 65, 85, 0.62) 0%, rgba(30, 41, 59, 0.42) 100%);
-            backdrop-filter: blur(22px) saturate(190%);
-            -webkit-backdrop-filter: blur(22px) saturate(190%);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            box-shadow:
-                0 6px 16px rgba(0, 0, 0, 0.32),
-                inset 0 1px 0 rgba(255, 255, 255, 0.24);
+            background: var(--glass-bg-elevated);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.08);
         }
-        body.theme-light .liquid-pill {
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.48) 100%);
-            backdrop-filter: blur(22px) saturate(190%);
-            -webkit-backdrop-filter: blur(22px) saturate(190%);
-            border: 1px solid rgba(255, 255, 255, 0.85);
-            box-shadow:
-                0 4px 12px rgba(15, 23, 42, 0.07),
-                inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        html.dark .liquid-pill {
+            box-shadow: 0 6px 20px -2px rgba(0, 0, 0, 0.42);
         }
 
-        .liquid-input {
-            background-color: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #f8fafc;
-        }
-        body.theme-light .liquid-input {
-            background-color: rgba(255, 255, 255, 0.72);
-            border: 1px solid rgba(255, 255, 255, 0.85);
-            color: #0f172a;
+        .hig-group {
+            background: var(--glass-section);
+            border: 1px solid var(--hairline);
+            border-radius: 14px;
         }
 
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+        .hig-hairline-b {
+            border-bottom: 1px solid var(--hairline);
+        }
+        .hig-hairline-t {
+            border-top: 1px solid var(--hairline);
+        }
 
-        input[type="range"] {
-            accent-color: #14b8a6;
+        /* Apple Precision Slider */
+        input[type="range"].hig-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            background: var(--control-track);
+            outline: none;
             cursor: pointer;
         }
-        .accordion-content {
+        input[type="range"].hig-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 0.5px solid rgba(0, 0, 0, 0.14);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 1px rgba(0, 0, 0, 0.15);
+            transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        input[type="range"].hig-slider:hover::-webkit-slider-thumb,
+        input[type="range"].hig-slider:focus-visible::-webkit-slider-thumb {
+            transform: scale(1.12);
+        }
+        input[type="range"].hig-slider:focus-visible {
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+
+        /* Apple Switch Toggle */
+        .hig-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            width: 38px;
+            height: 22px;
+            border-radius: 999px;
+            background: var(--control-track);
+            transition: background-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .hig-switch input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .hig-switch-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.26);
+            transform: translateX(2px);
+            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .hig-switch:has(input:checked) {
+            background: var(--accent);
+        }
+        .hig-switch:has(input:checked) .hig-switch-thumb {
+            transform: translateX(18px);
+        }
+        .hig-switch:has(input:focus-visible) {
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+
+        /* Apple Segmented Control */
+        .hig-segmented {
+            display: grid;
+            background: var(--control-track);
+            padding: 2px;
+            border-radius: 9px;
+            position: relative;
+        }
+        .hig-seg-btn {
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            border-radius: 7px;
+            color: var(--text-secondary);
+            transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .hig-seg-btn[aria-selected="true"] {
+            background: #ffffff;
+            color: #1d1d1f;
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.06);
+        }
+        html.dark .hig-seg-btn[aria-selected="true"] {
+            background: rgba(99, 99, 102, 0.72);
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Select & Color Swatch */
+        .hig-select {
+            background: var(--glass-bg-elevated);
+            border: 1px solid var(--hairline);
+            color: var(--text-primary);
+            border-radius: 9px;
+            padding: 6px 10px;
+            font-size: 12.5px;
+            font-weight: 500;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .hig-select:focus-visible {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+
+        .hig-color-well {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), inset 0 1px 2px rgba(0, 0, 0, 0.15);
+            padding: 0;
+            cursor: pointer;
+            background: transparent;
+            overflow: hidden;
+        }
+        .hig-color-well::-webkit-color-swatch-wrapper { padding: 0; }
+        .hig-color-well::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+        /* Boutons Apple HIG */
+        .hig-btn-primary {
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+            border-radius: 10px;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .hig-btn-primary:hover { background: var(--accent-hover); }
+        .hig-btn-primary:active { transform: scale(0.985); }
+
+        .hig-btn-secondary {
+            background: var(--glass-bg-elevated);
+            border: 1px solid var(--hairline);
+            color: var(--text-primary);
+            font-weight: 500;
+            border-radius: 10px;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .hig-btn-secondary:hover {
+            background: rgba(120, 120, 128, 0.14);
+        }
+        .hig-btn-secondary:active { transform: scale(0.985); }
+
+        /* Scrollbar macOS discret */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.32); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.52); }
+
+        .accordion-content { display: none; }
+        .accordion-content.open { display: block; }
+        .accordion-arrow { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .accordion-arrow.open { transform: rotate(180deg); }
+
+        /* Repli de la barre latérale sur grand écran */
+        aside.inspector-collapsed {
             display: none;
         }
-        .accordion-content.open {
-            display: block;
-        }
-        .accordion-arrow {
-            transition: transform 0.2s ease;
-        }
-        .accordion-arrow.open {
-            transform: rotate(180deg);
+        @media (min-width: 768px) {
+            aside.inspector-collapsed {
+                display: flex;
+                width: 0 !important;
+                min-width: 0 !important;
+                opacity: 0;
+                pointer-events: none;
+                border-width: 0;
+                margin-right: -12px;
+            }
         }
     </style>
 </head>
-<body class="macos-wallpaper text-slate-900 dark:text-slate-50 flex flex-col md:flex-row h-screen w-screen overflow-hidden select-none p-2.5 sm:p-3.5 gap-3 transition-colors duration-300 relative">
+<body class="h-screen w-screen overflow-hidden select-none">
 
-    <!-- Arrière-plan de vagues floues animées -->
-    <div class="bg-wave-layer" aria-hidden="true">
-        <div class="bg-wave bg-wave-1"></div>
-        <div class="bg-wave bg-wave-2"></div>
-        <div class="bg-wave bg-wave-3"></div>
+    <!-- Arrière-plan atmosphérique subtil -->
+    <div class="bg-ambient-layer" aria-hidden="true">
+        <div class="bg-orb bg-orb-1"></div>
+        <div class="bg-orb bg-orb-2"></div>
     </div>
 
-    <!-- PANNEAU LATÉRAL DE CONTRÔLE -->
-    <aside class="relative z-10 w-full md:w-[390px] lg:w-[420px] h-[52vh] md:h-full liquid-glass rounded-3xl flex flex-col overflow-hidden shrink-0">
-        
-        <!-- En-tête -->
-        <div class="p-4 border-b border-slate-400/20 flex flex-col gap-3 shrink-0">
-            <div class="min-w-0">
-                <h1 id="app-title" class="font-bold text-base leading-tight tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                    Boule de Noël
-                </h1>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <button id="btn-help" class="liquid-pill px-3 py-2 rounded-full hover:bg-white/80 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-100 transition flex items-center justify-center gap-1.5 text-xs font-semibold" title="Aide">
-                    <svg class="w-4 h-4 text-sky-600 dark:text-sky-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <span id="lbl-help-btn">Aide</span>
-                </button>
-                <button id="btn-prefs" class="liquid-pill px-3 py-2 rounded-full hover:bg-white/80 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-100 transition flex items-center justify-center gap-1.5 text-xs font-semibold" title="Préférences">
-                    <svg class="w-4 h-4 text-teal-600 dark:text-teal-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                    </svg>
-                    <span id="lbl-prefs-btn">Préférences</span>
-                </button>
-            </div>
-        </div>
+    <!-- CONTENEUR PRINCIPAL PLEIN ÉCRAN (CONTENT-FIRST) -->
+    <div class="relative z-10 flex flex-col-reverse md:flex-row h-full w-full p-2.5 sm:p-3.5 gap-3">
 
-        <!-- Contenu défilant des paramètres -->
-        <div class="flex-1 overflow-y-auto p-3.5 space-y-2.5">
-
-            <!-- 1. DIMENSIONS -->
-            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
-                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-1">
-                    <span id="sec1-title">1. Dimensions (MM)</span>
-                    <svg class="accordion-arrow open w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </button>
-                <div id="sec-1" class="accordion-content open px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-diameter" class="text-slate-600 dark:text-slate-300">Diamètre extérieur</span>
-                            <span id="val-diameter" class="font-mono font-bold text-teal-700 dark:text-teal-300">72.0 mm</span>
-                        </div>
-                        <input id="inp-diameter" type="range" min="40" max="150" step="1" value="72" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+        <!-- INSPECTEUR LATÉRAL FLOTTANT (MACOS SIDEBAR) -->
+        <aside id="inspector-sidebar" aria-label="Inspecteur des paramètres" class="w-full md:w-[360px] lg:w-[384px] h-[52vh] md:h-full liquid-glass rounded-[22px] flex flex-col overflow-hidden shrink-0 transition-all duration-200">
+            
+            <!-- En-tête de l'inspecteur -->
+            <header class="px-4 py-3.5 hig-hairline-b flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <!-- Icône vectorielle géométrique soignée -->
+                    <div class="w-8 h-8 rounded-[9px] bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="14" r="7.5"/>
+                            <path stroke-linecap="round" d="M9.5 6.5h5v-2h-5zM12 4.5V2.5"/>
+                        </svg>
                     </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-height" class="text-slate-600 dark:text-slate-300">Hauteur du corps</span>
-                            <span id="val-height" class="font-mono font-bold text-teal-700 dark:text-teal-300">68.5 mm</span>
-                        </div>
-                        <input id="inp-height" type="range" min="40" max="160" step="0.5" value="68.5" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-flat-base" class="text-slate-600 dark:text-slate-300">Base plate (sans support)</span>
-                            <span id="val-flat-base" class="font-mono font-bold text-teal-700 dark:text-teal-300">20.0 mm</span>
-                        </div>
-                        <input id="inp-flat-base" type="range" min="10" max="50" step="1" value="20" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-icicle-drop" class="text-slate-600 dark:text-slate-300">Pointe glaçon (étirement bas)</span>
-                            <span id="val-icicle-drop" class="font-mono font-bold text-sky-600 dark:text-sky-300">0.0 mm</span>
-                        </div>
-                        <input id="inp-icicle-drop" type="range" min="0" max="90" step="1" value="0" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                    <div class="min-w-0">
+                        <h1 class="font-semibold text-[14px] tracking-tight truncate">Boule de Noël</h1>
+                        <p class="text-[11.5px] text-[var(--text-tertiary)] truncate">Paramètres d'impression 3D</p>
                     </div>
                 </div>
-            </div>
 
-            <!-- 2. TEXTURES & RELIEFS -->
-            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
-                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-2">
-                    <span id="sec2-title">2. Motifs & reliefs</span>
-                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </button>
-                <div id="sec-2" class="accordion-content px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
-                    <div>
-                        <label id="lbl-tex-type" class="block text-xs text-slate-600 dark:text-slate-300 mb-1">Style de relief</label>
-                        <select id="inp-tex-type" class="w-full p-2 rounded-xl liquid-input text-xs font-medium focus:outline-none focus:border-teal-500">
-                            <option value="smooth" selected>Lisse</option>
-                            <option value="ribs">Côtes verticales (Gadroons)</option>
-                            <option value="twist">Torsade hélicoïdale</option>
-                            <option value="diamond">Diamant / Facettes</option>
-                            <option value="waves">Ondes horizontales</option>
-                        </select>
-                    </div>
-                    <div id="tex-params-wrap" class="hidden space-y-3">
-                        <div>
-                            <div class="flex justify-between text-xs mb-1">
-                                <span id="lbl-tex-count" class="text-slate-600 dark:text-slate-300">Nombre de motifs</span>
-                                <span id="val-tex-count" class="font-mono font-bold text-teal-700 dark:text-teal-300">18</span>
-                            </div>
-                            <input id="inp-tex-count" type="range" min="6" max="48" step="2" value="18" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-xs mb-1">
-                                <span id="lbl-tex-depth" class="text-slate-600 dark:text-slate-300">Profondeur du relief</span>
-                                <span id="val-tex-depth" class="font-mono font-bold text-teal-700 dark:text-teal-300">1.2 mm</span>
-                            </div>
-                            <input id="inp-tex-depth" type="range" min="0.2" max="3.5" step="0.1" value="1.2" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                        </div>
-                        <div id="tex-twist-wrap" class="hidden">
-                            <div class="flex justify-between text-xs mb-1">
-                                <span id="lbl-tex-twist" class="text-slate-600 dark:text-slate-300">Angle de torsade</span>
-                                <span id="val-tex-twist" class="font-mono font-bold text-teal-700 dark:text-teal-300">180°</span>
-                            </div>
-                            <input id="inp-tex-twist" type="range" min="-720" max="720" step="15" value="180" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                        </div>
-                    </div>
+                <!-- Actions secondaires d'en-tête -->
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="btn-reset-params" type="button" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-secondary)] transition" title="Réinitialiser les valeurs par défaut" aria-label="Réinitialiser les valeurs par défaut">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                    </button>
+                    <button id="btn-help" type="button" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-secondary)] transition" title="Guide d'impression" aria-label="Guide d'impression">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9.5a2.5 2.5 0 014.8.9c0 1.6-2.3 2.1-2.3 3.4M12 17h.01"/>
+                        </svg>
+                    </button>
+                    <button id="btn-prefs" type="button" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-secondary)] transition" title="Réglages" aria-label="Réglages">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                    </button>
                 </div>
-            </div>
+            </header>
 
-            <!-- 3. COULEURS & FILETAGE D'ASSEMBLAGE (2 PARTIES) -->
-            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
-                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-3">
-                    <span id="sec3-title">3. Couleurs & filetage (2 parties)</span>
-                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </button>
-                <div id="sec-3" class="accordion-content px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
-                    <div class="p-3 rounded-2xl bg-white/40 dark:bg-slate-950/35 border border-white/50 dark:border-white/10 space-y-2.5">
+            <!-- Liste groupée des contrôles (Apple Grouped Inset Style) -->
+            <div class="flex-1 overflow-y-auto p-3 space-y-2.5">
+
+                <!-- GROUPE 1 : DIMENSIONS -->
+                <section class="hig-group overflow-hidden">
+                    <button type="button" class="accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left font-semibold text-[13px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition" data-target="sec-1" aria-expanded="true" aria-controls="sec-1">
+                        <span>Dimensions</span>
+                        <svg class="accordion-arrow open w-3.5 h-3.5 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="sec-1" class="accordion-content open px-3.5 pb-3.5 pt-2.5 space-y-3.5 hig-hairline-t">
                         <div>
-                            <div class="text-xs font-bold text-slate-900 dark:text-white">Boule vissable en 2 parties</div>
-                            <div class="text-[11px] text-slate-600 dark:text-slate-300">Filetage central sans support • 2 couleurs</div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2 pt-1">
-                            <div class="flex items-center justify-between bg-white/40 dark:bg-slate-900/40 px-2.5 py-1.5 rounded-xl">
-                                <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Partie 1 (Bas)</span>
-                                <input id="inp-color-bot" type="color" value="#e11d48" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-diameter" class="text-[var(--text-secondary)]">Diamètre extérieur</label>
+                                <span id="val-diameter" class="font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">72.0 mm</span>
                             </div>
-                            <div class="flex items-center justify-between bg-white/40 dark:bg-slate-900/40 px-2.5 py-1.5 rounded-xl">
-                                <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Partie 2 (Haut)</span>
-                                <input id="inp-color-top" type="color" value="#e11d48" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
-                            </div>
+                            <input id="inp-diameter" type="range" min="40" max="150" step="1" value="72" class="hig-slider">
                         </div>
-
-                        <div class="grid grid-cols-2 gap-1 p-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-white/50 dark:border-white/10 text-[11px] font-semibold">
-                            <button id="btn-split-closed" type="button" class="py-1.5 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition">Fermées (Vissées)</button>
-                            <button id="btn-split-exploded" type="button" class="py-1.5 rounded-full transition text-slate-700 dark:text-slate-200">Séparées (Éclaté)</button>
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-height" class="text-[var(--text-secondary)]">Hauteur du corps</label>
+                                <span id="val-height" class="font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">68.5 mm</span>
+                            </div>
+                            <input id="inp-height" type="range" min="40" max="160" step="0.5" value="68.5" class="hig-slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-flat-base" class="text-[var(--text-secondary)]">Base d'appui plate</label>
+                                <span id="val-flat-base" class="font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">20.0 mm</span>
+                            </div>
+                            <input id="inp-flat-base" type="range" min="10" max="50" step="1" value="20" class="hig-slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-icicle-drop" class="text-[var(--text-secondary)]">Pointe glaçon inférieure</label>
+                                <span id="val-icicle-drop" class="font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">0.0 mm</span>
+                            </div>
+                            <input id="inp-icicle-drop" type="range" min="0" max="90" step="1" value="0" class="hig-slider">
                         </div>
                     </div>
+                </section>
 
-                    <!-- Paramètres du filetage -->
-                    <div class="space-y-2.5 pt-1">
-                        <div>
-                            <div class="flex justify-between text-[11px] mb-0.5">
-                                <span class="text-slate-600 dark:text-slate-300">Nombre de tours de vis</span>
-                                <span id="val-thread-turns" class="font-mono font-bold text-teal-700 dark:text-teal-300">1.50 tours</span>
-                            </div>
-                            <input id="inp-thread-turns" type="range" min="0.75" max="3.0" step="0.25" value="1.5" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
+                <!-- GROUPE 2 : MOTIFS & RELIEFS -->
+                <section class="hig-group overflow-hidden">
+                    <button type="button" class="accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left font-semibold text-[13px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition" data-target="sec-2" aria-expanded="false" aria-controls="sec-2">
+                        <span>Motifs et reliefs</span>
+                        <svg class="accordion-arrow w-3.5 h-3.5 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="sec-2" class="accordion-content px-3.5 pb-3.5 pt-2.5 space-y-3.5 hig-hairline-t">
+                        <div class="flex items-center justify-between gap-3">
+                            <label for="inp-tex-type" class="text-[12.5px] text-[var(--text-secondary)]">Style de surface</label>
+                            <select id="inp-tex-type" class="hig-select min-w-[175px]">
+                                <option value="smooth" selected>Lisse</option>
+                                <option value="ribs">Côtes verticales</option>
+                                <option value="twist">Torsade hélicoïdale</option>
+                                <option value="diamond">Facettes diamant</option>
+                                <option value="waves">Ondes horizontales</option>
+                            </select>
                         </div>
-                        <div>
-                            <div class="flex justify-between text-[11px] mb-0.5">
-                                <span class="text-slate-600 dark:text-slate-300">Pas de vis (espacement)</span>
-                                <span id="val-thread-pitch" class="font-mono font-bold text-teal-700 dark:text-teal-300">3.6 mm</span>
-                            </div>
-                            <input id="inp-thread-pitch" type="range" min="2.0" max="6.0" step="0.2" value="3.6" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-[11px] mb-0.5">
-                                <span class="text-slate-600 dark:text-slate-300">Profondeur du filet</span>
-                                <span id="val-thread-depth" class="font-mono font-bold text-teal-700 dark:text-teal-300">1.2 mm</span>
-                            </div>
-                            <input id="inp-thread-depth" type="range" min="0.6" max="2.4" step="0.1" value="1.2" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-[11px] mb-0.5">
-                                <span class="text-slate-600 dark:text-slate-300">Jeu mécanique (tolérance 3D)</span>
-                                <span id="val-snap-clearance" class="font-mono font-bold text-amber-600 dark:text-amber-300">0.70 mm</span>
-                            </div>
-                            <input id="inp-snap-clearance" type="range" min="0.15" max="0.70" step="0.05" value="0.70" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 4. COURONNE & ANNEAU DE SUSPENSION -->
-            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
-                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-4">
-                    <span id="sec4-title">4. Couronne & anneau</span>
-                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </button>
-                <div id="sec-4" class="accordion-content px-3.5 pb-4 pt-2 space-y-3 border-t border-slate-400/20">
-                    <div class="flex items-center justify-between">
-                        <span id="lbl-cap-color" class="text-xs text-slate-600 dark:text-slate-300">Couleur de la couronne</span>
-                        <input id="inp-cap-color" type="color" value="#f59e0b" class="w-8 h-7 rounded-lg cursor-pointer border-0 bg-transparent">
-                    </div>
-                    <div class="p-2.5 rounded-2xl bg-white/40 dark:bg-slate-950/35 border border-white/50 dark:border-white/10 space-y-2">
-                        <label class="flex items-center justify-between cursor-pointer">
+                        <div id="tex-params-wrap" class="hidden space-y-3.5 pt-1">
                             <div>
-                                <div class="text-xs font-bold text-slate-900 dark:text-white">Couronne vissable (3ᵉ pièce)</div>
-                                <div class="text-[11px] text-slate-600 dark:text-slate-300">Se visse au-dessus de la boule</div>
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-tex-count" class="text-[var(--text-secondary)]">Nombre de motifs</label>
+                                    <span id="val-tex-count" class="font-mono text-[12px] font-medium tabular-nums">18</span>
+                                </div>
+                                <input id="inp-tex-count" type="range" min="6" max="48" step="2" value="18" class="hig-slider">
                             </div>
-                            <input id="chk-screw-crown" type="checkbox" checked class="w-4 h-4 rounded accent-teal-500 cursor-pointer">
-                        </label>
-                        <div id="crown-explode-wrap" class="pt-1">
-                            <label class="flex items-center gap-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 cursor-pointer">
-                                <input id="chk-crown-exploded" type="checkbox" class="rounded accent-teal-500">
-                                <span>Dévisser / Soulever en aperçu</span>
+                            <div>
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-tex-depth" class="text-[var(--text-secondary)]">Profondeur du relief</label>
+                                    <span id="val-tex-depth" class="font-mono text-[12px] font-medium tabular-nums">1.2 mm</span>
+                                </div>
+                                <input id="inp-tex-depth" type="range" min="0.2" max="3.5" step="0.1" value="1.2" class="hig-slider">
+                            </div>
+                            <div id="tex-twist-wrap" class="hidden">
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-tex-twist" class="text-[var(--text-secondary)]">Angle de torsade</label>
+                                    <span id="val-tex-twist" class="font-mono text-[12px] font-medium tabular-nums">180°</span>
+                                </div>
+                                <input id="inp-tex-twist" type="range" min="-720" max="720" step="15" value="180" class="hig-slider">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- GROUPE 3 : COULEURS & FILETAGE -->
+                <section class="hig-group overflow-hidden">
+                    <button type="button" class="accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left font-semibold text-[13px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition" data-target="sec-3" aria-expanded="false" aria-controls="sec-3">
+                        <span>Couleurs et filetage</span>
+                        <svg class="accordion-arrow w-3.5 h-3.5 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="sec-3" class="accordion-content px-3.5 pb-3.5 pt-2.5 space-y-3.5 hig-hairline-t">
+                        <!-- Couleurs des deux hémisphères -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <label for="inp-color-bot" class="flex items-center justify-between px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] cursor-pointer">
+                                <span class="text-[12px] font-medium text-[var(--text-secondary)]">Partie 1 (Bas)</span>
+                                <input id="inp-color-bot" type="color" value="#e11d48" class="hig-color-well">
+                            </label>
+                            <label for="inp-color-top" class="flex items-center justify-between px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] cursor-pointer">
+                                <span class="text-[12px] font-medium text-[var(--text-secondary)]">Partie 2 (Haut)</span>
+                                <input id="inp-color-top" type="color" value="#e11d48" class="hig-color-well">
                             </label>
                         </div>
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-cap-diam" class="text-slate-600 dark:text-slate-300">Diamètre de la couronne</span>
-                            <span id="val-cap-diam" class="font-mono font-bold text-teal-700 dark:text-teal-300">18.0 mm</span>
-                        </div>
-                        <input id="inp-cap-diam" type="range" min="10" max="34" step="1" value="18" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-cap-height" class="text-slate-600 dark:text-slate-300">Hauteur de la couronne</span>
-                            <span id="val-cap-height" class="font-mono font-bold text-teal-700 dark:text-teal-300">8.0 mm</span>
-                        </div>
-                        <input id="inp-cap-height" type="range" min="4" max="18" step="1" value="8" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-loop-size" class="text-slate-600 dark:text-slate-300">Diamètre de l'anneau</span>
-                            <span id="val-loop-size" class="font-mono font-bold text-teal-700 dark:text-teal-300">10.0 mm</span>
-                        </div>
-                        <input id="inp-loop-size" type="range" min="6" max="20" step="1" value="10" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                    </div>
-                </div>
-            </div>
 
-            <!-- 5. ÉPAISSEUR DE PAROI & EXPORTATION (.STL) -->
-            <div class="liquid-glass-subtle rounded-2xl overflow-hidden">
-                <button type="button" class="accordion-trigger w-full p-3.5 flex items-center justify-between text-left font-semibold text-sm text-slate-900 dark:text-white hover:bg-white/30 dark:hover:bg-white/5 transition" data-target="sec-5">
-                    <span id="sec5-title">5. Paroi & exportation (.STL)</span>
-                    <svg class="accordion-arrow w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </button>
-                <div id="sec-5" class="accordion-content px-3.5 pb-4 pt-2.5 space-y-3 border-t border-slate-400/20">
-                    <div>
-                        <div class="flex justify-between text-xs mb-1">
-                            <span id="lbl-wall" class="text-slate-600 dark:text-slate-300">Épaisseur de coque (Paroi)</span>
-                            <span id="val-wall" class="font-mono font-bold text-teal-700 dark:text-teal-300">2.2 mm</span>
+                        <!-- État d'assemblage (Segmented Control) -->
+                        <div>
+                            <div class="text-[12px] text-[var(--text-secondary)] mb-1.5">État d'assemblage</div>
+                            <div class="hig-segmented grid-cols-2" role="tablist" aria-label="État d'assemblage">
+                                <button id="btn-split-closed" type="button" role="tab" aria-selected="true" class="hig-seg-btn">Fermées (Vissées)</button>
+                                <button id="btn-split-exploded" type="button" role="tab" aria-selected="false" class="hig-seg-btn">Séparées (Éclaté)</button>
+                            </div>
                         </div>
-                        <input id="inp-wall" type="range" min="1.4" max="4.8" step="0.2" value="2.2" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-                    </div>
 
-                    <div id="export-split-wrap" class="space-y-2 pt-1">
-                        <div class="grid grid-cols-2 gap-2">
-                            <button id="btn-export-bot" type="button" class="py-2 px-3 rounded-full bg-gradient-to-b from-rose-400 to-rose-600 hover:from-rose-300 hover:to-rose-500 text-white font-bold text-xs shadow-md shadow-rose-500/20 ring-1 ring-white/50 flex items-center justify-center gap-1.5 transition">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <!-- Paramètres du pas de vis -->
+                        <div class="space-y-3 pt-1">
+                            <div>
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-thread-turns" class="text-[var(--text-secondary)]">Tours de filetage</label>
+                                    <span id="val-thread-turns" class="font-mono text-[12px] font-medium tabular-nums">1.50 tours</span>
+                                </div>
+                                <input id="inp-thread-turns" type="range" min="0.75" max="3.0" step="0.25" value="1.5" class="hig-slider">
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-thread-pitch" class="text-[var(--text-secondary)]">Pas de vis</label>
+                                    <span id="val-thread-pitch" class="font-mono text-[12px] font-medium tabular-nums">3.6 mm</span>
+                                </div>
+                                <input id="inp-thread-pitch" type="range" min="2.0" max="6.0" step="0.2" value="3.6" class="hig-slider">
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-thread-depth" class="text-[var(--text-secondary)]">Profondeur du filet</label>
+                                    <span id="val-thread-depth" class="font-mono text-[12px] font-medium tabular-nums">1.2 mm</span>
+                                </div>
+                                <input id="inp-thread-depth" type="range" min="0.6" max="2.4" step="0.1" value="1.2" class="hig-slider">
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                    <label for="inp-snap-clearance" class="text-[var(--text-secondary)]">Tolérance d'ajustement</label>
+                                    <span id="val-snap-clearance" class="font-mono text-[12px] font-medium tabular-nums">0.50 mm</span>
+                                </div>
+                                <input id="inp-snap-clearance" type="range" min="0.15" max="0.70" step="0.05" value="0.50" class="hig-slider">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- GROUPE 4 : COURONNE & ANNEAU -->
+                <section class="hig-group overflow-hidden">
+                    <button type="button" class="accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left font-semibold text-[13px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition" data-target="sec-4" aria-expanded="false" aria-controls="sec-4">
+                        <span>Couronne et anneau</span>
+                        <svg class="accordion-arrow w-3.5 h-3.5 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="sec-4" class="accordion-content px-3.5 pb-3.5 pt-2.5 space-y-3.5 hig-hairline-t">
+                        <div class="flex items-center justify-between">
+                            <label for="inp-cap-color" class="text-[12.5px] text-[var(--text-secondary)]">Couleur de la couronne</label>
+                            <input id="inp-cap-color" type="color" value="#f59e0b" class="hig-color-well">
+                        </div>
+
+                        <!-- Switch Apple : Couronne vissable -->
+                        <div class="flex items-center justify-between gap-3 py-0.5">
+                            <div>
+                                <div class="text-[12.5px] font-medium">Couronne indépendante vissable</div>
+                                <div class="text-[11.5px] text-[var(--text-tertiary)]">Exporte une 3ᵉ pièce filetée</div>
+                            </div>
+                            <label class="hig-switch" aria-label="Couronne indépendante vissable">
+                                <input id="chk-screw-crown" type="checkbox" checked>
+                                <span class="hig-switch-thumb"></span>
+                            </label>
+                        </div>
+
+                        <div id="crown-explode-wrap" class="flex items-center justify-between gap-3 py-0.5">
+                            <span class="text-[12.5px] text-[var(--text-secondary)]">Soulever la couronne en aperçu</span>
+                            <label class="hig-switch" aria-label="Soulever la couronne en aperçu">
+                                <input id="chk-crown-exploded" type="checkbox">
+                                <span class="hig-switch-thumb"></span>
+                            </label>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-cap-diam" class="text-[var(--text-secondary)]">Diamètre de la couronne</label>
+                                <span id="val-cap-diam" class="font-mono text-[12px] font-medium tabular-nums">18.0 mm</span>
+                            </div>
+                            <input id="inp-cap-diam" type="range" min="10" max="34" step="1" value="18" class="hig-slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-cap-height" class="text-[var(--text-secondary)]">Hauteur de la couronne</label>
+                                <span id="val-cap-height" class="font-mono text-[12px] font-medium tabular-nums">8.0 mm</span>
+                            </div>
+                            <input id="inp-cap-height" type="range" min="4" max="18" step="1" value="8" class="hig-slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-loop-size" class="text-[var(--text-secondary)]">Diamètre de l'anneau</label>
+                                <span id="val-loop-size" class="font-mono text-[12px] font-medium tabular-nums">10.0 mm</span>
+                            </div>
+                            <input id="inp-loop-size" type="range" min="6" max="20" step="1" value="10" class="hig-slider">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- GROUPE 5 : PAROI & EXPORTATION -->
+                <section class="hig-group overflow-hidden">
+                    <button type="button" class="accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left font-semibold text-[13px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition" data-target="sec-5" aria-expanded="true" aria-controls="sec-5">
+                        <span>Paroi et exportation (.STL)</span>
+                        <svg class="accordion-arrow open w-3.5 h-3.5 text-[var(--text-tertiary)]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div id="sec-5" class="accordion-content open px-3.5 pb-3.5 pt-2.5 space-y-3.5 hig-hairline-t">
+                        <div>
+                            <div class="flex justify-between items-baseline text-[12.5px] mb-1.5">
+                                <label for="inp-wall" class="text-[var(--text-secondary)]">Épaisseur de coque</label>
+                                <span id="val-wall" class="font-mono text-[12px] font-medium tabular-nums">2.2 mm</span>
+                            </div>
+                            <input id="inp-wall" type="range" min="1.4" max="4.8" step="0.2" value="2.2" class="hig-slider">
+                        </div>
+
+                        <!-- Hiérarchie d'actions Apple HIG : 1 bouton primaire + actions secondaires propres -->
+                        <div class="space-y-2 pt-1">
+                            <button id="btn-export-plate" type="button" class="hig-btn-primary w-full py-2.5 px-3.5 text-[12.5px] flex items-center justify-center gap-2 shadow-sm">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                 </svg>
-                                <span id="lbl-export-bot">Partie 1 Bas (.STL)</span>
+                                <span id="lbl-export-plate">Exporter le plateau complet (.STL)</span>
                             </button>
-                            <button id="btn-export-top" type="button" class="py-2 px-3 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 hover:from-sky-300 hover:to-teal-400 text-slate-950 font-bold text-xs shadow-md shadow-teal-500/20 ring-1 ring-white/60 flex items-center justify-center gap-1.5 transition">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                                </svg>
-                                <span id="lbl-export-top">Partie 2 Haut (.STL)</span>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="btn-export-bot" type="button" class="hig-btn-secondary py-2 px-2.5 text-[12px] flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full shrink-0" id="dot-bot" style="background:#e11d48"></span>
+                                    <span>Partie 1 (Bas)</span>
+                                </button>
+                                <button id="btn-export-top" type="button" class="hig-btn-secondary py-2 px-2.5 text-[12px] flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full shrink-0" id="dot-top" style="background:#e11d48"></span>
+                                    <span>Partie 2 (Haut)</span>
+                                </button>
+                            </div>
+
+                            <button id="btn-export-crown" type="button" class="hig-btn-secondary w-full py-2 px-3 text-[12px] flex items-center justify-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full shrink-0" id="dot-crown" style="background:#f59e0b"></span>
+                                <span>Partie 3 (Couronne vissable)</span>
                             </button>
                         </div>
-                        <button id="btn-export-crown" type="button" class="w-full py-2 px-3 rounded-full bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 ring-1 ring-white/60 flex items-center justify-center gap-1.5 transition">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                            </svg>
-                            <span id="lbl-export-crown">Couronne vissable (.STL)</span>
-                        </button>
-                        <button id="btn-export-plate" type="button" class="w-full py-2 px-3 rounded-full liquid-pill hover:bg-white/85 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition">
-                            <svg class="w-4 h-4 text-teal-600 dark:text-teal-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-                            </svg>
-                            <span id="lbl-export-plate">Plateau 3 parties (.STL)</span>
-                        </button>
+                    </div>
+                </section>
+            </div>
+        </aside>
+
+        <!-- ZONE DE VISUALISATION 3D (VIEWPORT PRINCIPAL) -->
+        <main class="relative flex-1 h-[48vh] md:h-full liquid-glass rounded-[22px] overflow-hidden">
+            <div id="canvas-container" class="w-full h-full" role="img" aria-label="Aperçu 3D interactif de la boule de Noël"></div>
+
+            <!-- Barre d'outils supérieure flottante (macOS Floating Toolbar) -->
+            <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                
+                <!-- Groupe gauche : Masquer/Afficher inspecteur + Sélecteur de vue -->
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <button id="btn-toggle-sidebar" type="button" class="hidden md:flex liquid-pill p-2 rounded-[11px] hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-primary)] transition" title="Afficher ou masquer l'inspecteur" aria-label="Afficher ou masquer l'inspecteur">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="16" rx="3"/>
+                            <path d="M9 4v16"/>
+                        </svg>
+                    </button>
+
+                    <div class="liquid-pill p-1 rounded-[11px]">
+                        <div class="hig-segmented grid-cols-2" role="tablist" aria-label="Mode d'affichage">
+                            <button type="button" role="tab" aria-selected="true" class="view-mode-btn hig-seg-btn px-3.5" data-mode="preview" id="btn-view-preview">Aperçu</button>
+                            <button type="button" role="tab" aria-selected="false" class="view-mode-btn hig-seg-btn px-3.5" data-mode="plate" id="btn-view-plate">Plateau 3D</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Groupe droit : Options d'inspection & Recentrage caméra -->
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <div class="liquid-pill px-3 py-1.5 rounded-[11px] flex items-center gap-3 text-[12px] font-medium">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input id="chk-rotate" type="checkbox" checked class="accent-[var(--accent)] rounded">
+                            <span>Rotation</span>
+                        </label>
+                        <span class="w-px h-3.5 bg-current opacity-15" aria-hidden="true"></span>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input id="chk-wireframe" type="checkbox" class="accent-[var(--accent)] rounded">
+                            <span>Filaire</span>
+                        </label>
+                        <span class="w-px h-3.5 bg-current opacity-15" aria-hidden="true"></span>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input id="chk-section" type="checkbox" class="accent-[var(--accent)] rounded">
+                            <span>Coupe</span>
+                        </label>
+                    </div>
+
+                    <button id="btn-reset-camera" type="button" class="liquid-pill p-2 rounded-[11px] hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-primary)] transition" title="Recentrer la caméra" aria-label="Recentrer la caméra">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panneau flottant de contrôle de coupe (Popover macOS) -->
+            <div id="clip-slider-panel" class="hidden absolute top-16 right-3 liquid-glass p-3.5 rounded-[16px] w-64 z-20 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-semibold text-[12.5px]">Plan de coupe</span>
+                    <span class="text-[11px] font-medium text-[var(--text-tertiary)]">Section hachurée</span>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[12px] mb-1">
+                        <label for="inp-clip-pos" class="text-[var(--text-secondary)]">Décalage</label>
+                        <span id="val-clip-pos" class="font-mono text-[11.5px] font-medium tabular-nums">0%</span>
+                    </div>
+                    <input id="inp-clip-pos" type="range" min="-100" max="100" step="1" value="0" class="hig-slider">
+                </div>
+                <div>
+                    <div class="flex justify-between text-[12px] mb-1">
+                        <label for="inp-clip-rot" class="text-[var(--text-secondary)]">Orientation</label>
+                        <span id="val-clip-rot" class="font-mono text-[11.5px] font-medium tabular-nums">0°</span>
+                    </div>
+                    <input id="inp-clip-rot" type="range" min="-180" max="180" step="1" value="0" class="hig-slider">
+                </div>
+                <div class="pt-2 hig-hairline-t">
+                    <div class="text-[11.5px] text-[var(--text-secondary)] mb-1.5">Assemblage du filetage</div>
+                    <div class="hig-segmented grid-cols-2" role="tablist" aria-label="Assemblage en coupe">
+                        <button id="btn-clip-closed" type="button" role="tab" aria-selected="true" class="hig-seg-btn">Vissées</button>
+                        <button id="btn-clip-exploded" type="button" role="tab" aria-selected="false" class="hig-seg-btn">Séparées</button>
                     </div>
                 </div>
             </div>
-        </div>
-    </aside>
 
-    <!-- ZONE D'APERÇU 3D -->
-    <main class="relative z-10 flex-1 h-[48vh] md:h-full liquid-glass rounded-3xl overflow-hidden">
-        <div id="canvas-container" class="w-full h-full"></div>
-
-        <!-- Barre supérieure des modes de vue -->
-        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-            <div class="flex items-center gap-1 bg-slate-900/10 dark:bg-white/10 backdrop-blur-xl p-1 rounded-full border border-white/60 dark:border-white/15 shadow-lg pointer-events-auto">
-                <button type="button" class="view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition" data-mode="preview" id="btn-view-preview">Aperçu</button>
-                <button type="button" class="view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition" data-mode="plate" id="btn-view-plate">Plateau 3D</button>
-            </div>
-
-            <div class="flex items-center gap-2.5 liquid-pill px-3.5 py-1.5 rounded-full shadow-lg pointer-events-auto text-xs text-slate-800 dark:text-slate-100">
-                <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
-                    <input id="chk-rotate" type="checkbox" checked class="rounded accent-teal-500">
-                    <span id="lbl-rotate">Rotation</span>
-                </label>
-                <span class="opacity-40">|</span>
-                <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
-                    <input id="chk-wireframe" type="checkbox" class="rounded accent-teal-500">
-                    <span id="lbl-wireframe">Filaire</span>
-                </label>
-                <span class="opacity-40">|</span>
-                <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
-                    <input id="chk-section" type="checkbox" class="rounded accent-teal-500">
-                    <span id="lbl-section">Coupe (Section)</span>
-                </label>
-            </div>
-        </div>
-
-        <!-- Glisseur de position de coupe (visible uniquement quand Coupe est activé) -->
-        <div id="clip-slider-panel" class="hidden absolute top-16 right-3 liquid-glass p-3.5 rounded-2xl w-64 z-10 space-y-2.5 text-slate-900 dark:text-white">
-            <div>
-                <div class="flex justify-between text-xs mb-1">
-                    <span id="lbl-clip-pos" class="font-semibold">Position de la coupe</span>
-                    <span id="val-clip-pos" class="font-mono font-bold text-teal-700 dark:text-teal-300">0%</span>
+            <!-- Barre d'état inférieure (macOS Status Pill) -->
+            <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-[12px] pointer-events-none">
+                <div class="liquid-pill px-3 py-1.5 rounded-full flex items-center gap-2 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                    <span id="status-text">Maillage fermé prêt à trancher</span>
                 </div>
-                <input id="inp-clip-pos" type="range" min="-100" max="100" step="1" value="0" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-            </div>
-            <div>
-                <div class="flex justify-between text-xs mb-1">
-                    <span id="lbl-clip-rot" class="font-semibold">Rotation de la coupe</span>
-                    <span id="val-clip-rot" class="font-mono font-bold text-teal-700 dark:text-teal-300">0°</span>
-                </div>
-                <input id="inp-clip-rot" type="range" min="-180" max="180" step="1" value="0" class="w-full h-1.5 rounded-lg bg-slate-300/60 dark:bg-slate-700/70">
-            </div>
-            <div id="clip-split-state-wrap" class="pt-2 border-t border-slate-400/20">
-                <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5" id="lbl-clip-assembly">Assemblage vissé</div>
-                <div class="grid grid-cols-2 gap-1 p-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-white/50 dark:border-white/10 text-[11px] font-semibold">
-                    <button id="btn-clip-closed" type="button" class="py-1 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition">Vissées</button>
-                    <button id="btn-clip-exploded" type="button" class="py-1 rounded-full transition text-slate-700 dark:text-slate-200">Séparées</button>
+
+                <div class="flex items-center gap-2">
+                    <div class="liquid-pill px-3.5 py-1.5 rounded-full flex items-center gap-2.5 font-medium tabular-nums">
+                        <span id="est-weight" title="Masse estimée en PLA (1,24 g/cm³)">~0 g PLA</span>
+                        <span class="opacity-25" aria-hidden="true">|</span>
+                        <span id="est-time" title="Durée d'impression estimée">0 min</span>
+                        <span class="opacity-25 hidden sm:inline" aria-hidden="true">|</span>
+                        <span id="poly-count" class="font-mono text-[11.5px] text-[var(--text-secondary)] hidden sm:inline">0 triangles</span>
+                    </div>
                 </div>
             </div>
-        </div>
+        </main>
+    </div>
 
-        <!-- Barre d'état inférieure -->
-        <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-[11px] pointer-events-none">
-            <div class="liquid-pill px-3.5 py-1.5 rounded-full flex items-center gap-2 text-slate-800 dark:text-slate-100 font-medium">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span id="status-text">Prêt • Maillage fermé (Manifold)</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="liquid-pill px-3.5 py-1.5 rounded-full flex items-center gap-3 font-semibold text-slate-800 dark:text-slate-100">
-                    <span id="est-weight" class="flex items-center gap-1 text-sky-700 dark:text-sky-300" title="Poids estimé (PLA 1.24 g/cm³)">
-                        <span>0 g</span>
-                    </span>
-                    <span class="opacity-35">|</span>
-                    <span id="est-time" class="flex items-center gap-1 text-teal-700 dark:text-teal-300" title="Temps d'impression estimé">
-                        <span>0 min</span>
-                    </span>
-                </div>
-                <div class="liquid-pill px-3.5 py-1.5 rounded-full font-mono text-slate-700 dark:text-slate-200 hidden sm:block" id="poly-count">
-                    0 triangles
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <!-- MODALE PRÉFÉRENCES -->
-    <div id="prefs-modal" class="hidden fixed inset-0 bg-slate-950/35 backdrop-blur-md z-50 flex items-center justify-center p-4">
-        <div class="liquid-glass rounded-3xl max-w-sm w-full p-6 space-y-5 text-slate-900 dark:text-white">
-            <div class="flex items-center justify-between border-b border-slate-400/20 pb-3.5">
-                <h2 id="prefs-modal-title" class="font-bold text-base">Préférences</h2>
-                <button id="btn-close-prefs" type="button" class="p-1.5 rounded-full hover:bg-white/50 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <!-- FEUILLE MODALE : RÉGLAGES (APPLE SHEET) -->
+    <div id="prefs-modal" role="dialog" aria-modal="true" aria-labelledby="prefs-modal-title" class="hidden fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="liquid-glass rounded-[22px] max-w-sm w-full overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 hig-hairline-b">
+                <h2 id="prefs-modal-title" class="font-semibold text-[15px]">Réglages</h2>
+                <button id="btn-close-prefs" type="button" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-secondary)] transition" aria-label="Fermer les réglages">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
                 </button>
             </div>
-            <div class="space-y-3.5 text-xs">
-                <div>
-                    <label id="lbl-pref-theme" class="block font-semibold mb-1.5 text-slate-600 dark:text-slate-300">Thème d'affichage</label>
-                    <select id="pref-theme" class="w-full p-2.5 rounded-2xl liquid-input font-medium focus:outline-none focus:border-teal-500">
+            <div class="p-5 space-y-4">
+                <div class="flex items-center justify-between gap-4">
+                    <label for="pref-theme" class="text-[13px] font-medium">Apparence</label>
+                    <select id="pref-theme" class="hig-select min-w-[165px]">
                         <option value="auto">Automatique (Système)</option>
-                        <option value="dark">Foncé</option>
-                        <option value="light">Pâle</option>
+                        <option value="light">Clair</option>
+                        <option value="dark">Sombre</option>
                     </select>
                 </div>
-                <div>
-                    <label id="lbl-pref-plate" class="block font-semibold mb-1.5 text-slate-600 dark:text-slate-300">Dimensions du plateau</label>
-                    <select id="pref-plate" class="w-full p-2.5 rounded-2xl liquid-input font-medium focus:outline-none focus:border-teal-500">
-                        <option value="256">A1 / P1 / X1 (256 × 256 mm)</option>
-                        <option value="180">A1 Mini (180 × 180 mm)</option>
+                <div class="flex items-center justify-between gap-4">
+                    <label for="pref-plate" class="text-[13px] font-medium">Plateau d'impression</label>
+                    <select id="pref-plate" class="hig-select min-w-[165px]">
+                        <option value="256">256 × 256 mm (Standard)</option>
+                        <option value="180">180 × 180 mm (Mini)</option>
                     </select>
                 </div>
             </div>
-            <div class="pt-2 flex justify-end">
-                <button id="btn-save-prefs" type="button" class="px-5 py-2.5 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 hover:from-sky-300 hover:to-teal-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-teal-500/25 ring-1 ring-white/60">
-                    Fermer
+            <div class="px-5 py-3.5 hig-hairline-t flex justify-end">
+                <button id="btn-save-prefs" type="button" class="hig-btn-primary px-5 py-2 text-[13px]">
+                    Terminé
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- MODALE AIDE -->
-    <div id="help-modal" class="hidden fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4">
-        <div class="liquid-glass rounded-3xl max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden text-slate-900 dark:text-white">
-            <div class="flex items-center justify-between border-b border-slate-400/20 px-6 py-4 shrink-0">
-                <h2 class="font-bold text-base">Guide d'utilisation — Boule de Noël 3D</h2>
-                <button id="btn-close-help" type="button" class="p-1.5 rounded-full hover:bg-white/50 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <!-- FEUILLE MODALE : GUIDE D'IMPRESSION -->
+    <div id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" class="hidden fixed inset-0 bg-black/35 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="liquid-glass rounded-[22px] max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 hig-hairline-b shrink-0">
+                <h2 id="help-modal-title" class="font-semibold text-[15px]">Guide d'impression 3D</h2>
+                <button id="btn-close-help" type="button" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-secondary)] transition" aria-label="Fermer le guide">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto space-y-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                <p><strong>1. Impression sans support :</strong> La base plate inférieure et la face équatoriale retournée de la partie haute garantissent une adhérence parfaite sur le plateau sans aucun support.</p>
-                <p><strong>2. Assemblage vissable (2 parties / 2 couleurs) :</strong> La boule se sépare obligatoirement au centre (équateur) avec un filetage trapézoïdal 45° imprimable sans support. Vous pouvez ajuster le pas de vis, les tours et le jeu mécanique.</p>
-                <p><strong>3. Coupe (Section) hachurée :</strong> Activez la vue en coupe en haut à droite pour vérifier visuellement l'engrènement précis des filets mâle et femelle.</p>
+            <div class="p-5 overflow-y-auto space-y-3.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                <div class="hig-group p-3.5">
+                    <div class="font-semibold text-[var(--text-primary)] mb-1">1. Impression sans aucun support</div>
+                    <p>La base plate inférieure et la face équatoriale retournée de l'hémisphère supérieur adhèrent directement au plateau d'impression. Aucune structure de support n'est requise.</p>
+                </div>
+                <div class="hig-group p-3.5">
+                    <div class="font-semibold text-[var(--text-primary)] mb-1">2. Assemblage vissable bicolore</div>
+                    <p>Les deux moitiés s'assemblent à l'équateur grâce à un filetage trapézoïdal à 45°. Ajustez la tolérance d'ajustement (0,35 à 0,50 mm recommandés) selon la précision de votre imprimante.</p>
+                </div>
+                <div class="hig-group p-3.5">
+                    <div class="font-semibold text-[var(--text-primary)] mb-1">3. Inspection en coupe</div>
+                    <p>Activez l'option <strong>Coupe</strong> dans la barre supérieure pour contrôler l'épaisseur de paroi et l'engrènement exact des filets mâle et femelle.</p>
+                </div>
             </div>
-            <div class="border-t border-slate-400/20 px-6 py-3.5 flex justify-end shrink-0">
-                <button id="btn-close-help-bottom" type="button" class="px-5 py-2 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 hover:from-sky-300 hover:to-teal-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-teal-500/25 ring-1 ring-white/60">
+            <div class="px-5 py-3.5 hig-hairline-t flex justify-end shrink-0">
+                <button id="btn-close-help-bottom" type="button" class="hig-btn-primary px-5 py-2 text-[13px]">
                     Compris
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- BOÎTE DE MESSAGE -->
-    <div id="toast-box" class="hidden fixed bottom-14 right-4 z-50 border border-emerald-400/60 bg-emerald-950/85 backdrop-blur-xl text-emerald-100 px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2 transition-all">
-        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-        </svg>
-        <span id="toast-msg">Fichier STL généré !</span>
+    <!-- NOTIFICATION FLOTTANTE (APPLE HUD TOAST) -->
+    <div id="toast-box" role="status" aria-live="polite" class="hidden fixed bottom-14 left-1/2 -translate-x-1/2 z-50 liquid-pill px-4 py-2 rounded-full text-[12.5px] font-medium flex items-center gap-2 shadow-xl">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span id="toast-msg">Fichier STL exporté</span>
     </div>
 
     <script>
@@ -644,7 +844,7 @@
             screwCrown: true,         // Couronne indépendante vissable au sommet par défaut
             crownExploded: false,     // Couronne soulevée en aperçu
             isSectionCut: false,
-            autoRotate: true
+            autoRotate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches
         };
 
         function showToast(msg) {
@@ -652,7 +852,7 @@
             document.getElementById('toast-msg').textContent = msg;
             box.classList.remove('hidden');
             clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3000);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
         }
 
         // ==========================================
@@ -662,7 +862,9 @@
         const scene = new THREE.Scene();
 
         const camera = new THREE.PerspectiveCamera(40, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.5, 2000);
-        camera.position.set(115, 95, 145);
+        const defaultCamPos = new THREE.Vector3(115, 95, 145);
+        const defaultCamTarget = new THREE.Vector3(0, 38, 0);
+        camera.position.copy(defaultCamPos);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
         renderer.setSize(container.clientWidth, container.clientHeight);
@@ -675,13 +877,13 @@
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
-        controls.target.set(0, 38, 0);
+        controls.target.copy(defaultCamTarget);
 
-        // Éclairage de la scène
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.62);
+        // Éclairage studio doux
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
         scene.add(ambientLight);
 
-        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.88);
         dirLight1.position.set(120, 200, 140);
         dirLight1.castShadow = true;
         dirLight1.shadow.mapSize.width = 2048;
@@ -689,7 +891,7 @@
         dirLight1.shadow.bias = -0.0005;
         scene.add(dirLight1);
 
-        const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 0.45);
+        const dirLight2 = new THREE.DirectionalLight(0xdbeafe, 0.42);
         dirLight2.position.set(-140, 80, -120);
         scene.add(dirLight2);
 
@@ -711,11 +913,12 @@
 
             const size = state.plateSize || 256;
             const divisions = size === 180 ? 12 : 16;
-            const isLight = document.body.classList.contains('theme-light');
-            const subColor = isLight ? 0x64748b : 0x475569;
+            const isDark = document.documentElement.classList.contains('dark');
+            const mainColor = isDark ? 0x0a84ff : 0x007aff;
+            const subColor = isDark ? 0x3a3a3c : 0xc7c7cc;
 
-            gridHelper = new THREE.GridHelper(size, divisions, 0x14b8a6, subColor);
-            gridHelper.material.opacity = 0.55;
+            gridHelper = new THREE.GridHelper(size, divisions, mainColor, subColor);
+            gridHelper.material.opacity = 0.45;
             gridHelper.material.transparent = true;
             scene.add(gridHelper);
 
@@ -728,7 +931,7 @@
                 new THREE.Vector3(-half, 0.05, -half)
             ];
             const borderGeom = new THREE.BufferGeometry().setFromPoints(borderPts);
-            const borderMat = new THREE.LineBasicMaterial({ color: 0x14b8a6 });
+            const borderMat = new THREE.LineBasicMaterial({ color: mainColor, opacity: 0.7, transparent: true });
             plateBorderLine = new THREE.Line(borderGeom, borderMat);
             scene.add(plateBorderLine);
         }
@@ -781,7 +984,7 @@
         }
 
         const bottomCapMat = new THREE.MeshBasicMaterial({
-            map: createHatchTexture(true, '#84cc16', false),
+            map: createHatchTexture(false, '#84cc16', false),
             side: THREE.DoubleSide,
             polygonOffset: true,
             polygonOffsetFactor: -2,
@@ -789,7 +992,7 @@
         });
 
         const topCapMat = new THREE.MeshBasicMaterial({
-            map: createHatchTexture(true, '#facc15', true),
+            map: createHatchTexture(false, '#facc15', true),
             side: THREE.DoubleSide,
             polygonOffset: true,
             polygonOffsetFactor: -2,
@@ -797,7 +1000,7 @@
         });
 
         const crownCapMat = new THREE.MeshBasicMaterial({
-            map: createHatchTexture(true, '#38bdf8', false),
+            map: createHatchTexture(false, '#38bdf8', false),
             side: THREE.DoubleSide,
             polygonOffset: true,
             polygonOffsetFactor: -2,
@@ -809,28 +1012,25 @@
             if (effectiveTheme === 'auto') {
                 effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
             }
-            const isLight = effectiveTheme === 'light';
-            if (isLight) {
-                document.body.classList.add('theme-light');
-                document.documentElement.classList.remove('dark');
-                scene.background = null;
-            } else {
-                document.body.classList.remove('theme-light');
+            const isDark = effectiveTheme === 'dark';
+            if (isDark) {
                 document.documentElement.classList.add('dark');
-                scene.background = null;
+            } else {
+                document.documentElement.classList.remove('dark');
             }
+            scene.background = null;
             rebuildBuildPlateGrid();
 
             if (bottomCapMat.map) bottomCapMat.map.dispose();
-            bottomCapMat.map = createHatchTexture(!isLight, '#84cc16', false);
+            bottomCapMat.map = createHatchTexture(isDark, '#84cc16', false);
             bottomCapMat.needsUpdate = true;
 
             if (topCapMat.map) topCapMat.map.dispose();
-            topCapMat.map = createHatchTexture(!isLight, '#facc15', true);
+            topCapMat.map = createHatchTexture(isDark, '#facc15', true);
             topCapMat.needsUpdate = true;
 
             if (crownCapMat.map) crownCapMat.map.dispose();
-            crownCapMat.map = createHatchTexture(!isLight, '#38bdf8', false);
+            crownCapMat.map = createHatchTexture(isDark, '#38bdf8', false);
             crownCapMat.needsUpdate = true;
         }
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -1053,7 +1253,6 @@
             const curZ = clampedT * bodyHeight;
             const eqZ = splitZ !== undefined ? splitZ : splitT * bodyHeight;
 
-            // Au-dessus de l'équateur (curZ >= eqZ) : dôme strictement sphérique
             if (curZ >= eqZ - 1e-4) {
                 const topH = Math.max(1, bodyHeight - eqZ);
                 const zTopSphere = Math.sqrt(Math.max(0, outerR * outerR - capR * capR));
@@ -1062,8 +1261,6 @@
                 return Math.max(2.5, Math.sqrt(Math.max(0, outerR * outerR - z * z)));
             }
 
-            // En dessous de l'équateur (curZ < eqZ) :
-            // Si aucun étirement glaçon : hémisphère inférieur strictement sphérique
             if (icicleDrop <= 0.01) {
                 const botH = Math.max(1, eqZ);
                 const zBotSphere = Math.sqrt(Math.max(0, outerR * outerR - flatBaseR * flatBaseR));
@@ -1072,31 +1269,24 @@
                 return Math.max(2.5, Math.sqrt(Math.max(0, outerR * outerR - z * z)));
             }
 
-            // Avec étirement pointe glaçon :
-            // 1. Le haut de la partie basse (s proche de 1) demeure sphérique pour épouser parfaitement la partie haute
-            // 2. Le bas s'étire en une véritable pointe effilée vers le bas
-            const s = Math.max(0, Math.min(1, curZ / Math.max(1e-4, eqZ))); // 0 à la pointe basse, 1 à l'équateur
+            const s = Math.max(0, Math.min(1, curZ / Math.max(1e-4, eqZ)));
             const dropFactor = Math.min(1, icicleDrop / 14);
             const tipR = flatBaseR * (1 - dropFactor) + 0.85 * dropFactor;
 
-            // Angle polaire sphérique sur la portion supérieure conservée (jusqu'à ~32° sous l'équateur)
             const maxKeepAngle = 0.56;
             const keepRatio = Math.min(0.45, (outerR * Math.sin(maxKeepAngle)) / Math.max(outerR * 0.5 + icicleDrop, 1));
             const sBlend = 1 - keepRatio;
 
             if (s >= sBlend) {
-                // Portion supérieure strictement sphérique (courbure et tangence identiques à la partie haute)
                 const localS = (s - sBlend) / Math.max(1e-4, keepRatio);
                 const theta = -maxKeepAngle * (1 - localS);
                 return outerR * Math.cos(theta);
             } else {
-                // Transition tangentielle C1 depuis la sphère jusqu'à une pointe fine (tipR)
                 const rJoin = outerR * Math.cos(maxKeepAngle);
                 const drdsJoin = (outerR * Math.sin(maxKeepAngle) * maxKeepAngle) / Math.max(1e-4, keepRatio);
-                const u = s / Math.max(1e-4, sBlend); // 0 à la pointe, 1 à la jonction sphérique
+                const u = s / Math.max(1e-4, sBlend);
                 const slopeEnd = drdsJoin * sBlend;
 
-                // Polynôme cubique garantissant r(0)=tipR, r(1)=rJoin, r'(1)=slopeEnd et une pointe effilée concave
                 const c1 = Math.max(0.2, Math.min(rJoin - tipR, (rJoin - tipR) * 0.65 - slopeEnd * 0.25));
                 const c2 = 3 * (rJoin - tipR) - 2 * c1 - slopeEnd;
                 const c3 = slopeEnd - 2 * (rJoin - tipR) + c1;
@@ -1168,7 +1358,6 @@
             const fadeIn = Math.min(1, zRel / (pitch * 0.45));
             const fadeOut = Math.min(1, (zoneHeight - zRel) / (pitch * 0.45));
             const env = Math.min(fadeIn, fadeOut);
-            // Pas à droite standard (visser dans le sens horaire, dévisser antihoraire)
             const phase = ((zRel / pitch) - (theta / (Math.PI * 2))) % 1;
             const normPhase = phase < 0 ? phase + 1 : phase;
             let wave = 0;
@@ -1190,7 +1379,6 @@
             const threadSteps = Math.max(28, Math.round(threadZoneH * 5));
             const profileNodes = [];
 
-            // 1. Paroi extérieure (de la base z=0 jusqu'à l'équateur z=splitZ)
             for (let i = 0; i <= halfSteps; i++) {
                 const s = i / halfSteps;
                 const z = s * splitZ;
@@ -1198,7 +1386,6 @@
                 profileNodes.push({ z, rType: 'outer', t });
             }
 
-            // 2. Col fileté mâle montant au-dessus de l'équateur
             const baseCollarSteps = 3;
             for (let i = 1; i <= baseCollarSteps; i++) {
                 const z = splitZ + (i / baseCollarSteps) * (maleThreadStart - splitZ);
@@ -1215,12 +1402,9 @@
                 profileNodes.push({ z, rType: 'fixed', rVal: Math.max(maleInnerR + 0.8, maleRootR - 0.45) });
             }
 
-            // 3. Rebord supérieur du col fileté mâle -> descente de l'alésage interne
             profileNodes.push({ z: splitZ + neckTotalH, rType: 'fixed', rVal: maleInnerR });
             profileNodes.push({ z: splitZ, rType: 'fixed', rVal: maleInnerR });
 
-            // 4. Paroi intérieure de la coque inférieure (de z=splitZ jusqu'au fond interne)
-            // Épaulement progressif à 45° sous l'équateur pour souder solidement le col fileté mâle à la coque
             const innerBottomZ = icicleDrop > 0.01 ? Math.min(splitZ - wall, wall * 2.2) : wall;
             const shoulderH = Math.max(3.5, threadDepth + snapClearance + 2.0);
             for (let i = halfSteps; i >= 1; i--) {
@@ -1279,7 +1463,6 @@
                 }
             }
 
-            // Fermeture disque inférieur (z = 0) et disque interne (z = innerBottomZ)
             const botCenterIdx = positions.length / 3;
             positions.push(0, 0, 0);
             for (let s = 0; s < radialSegs; s++) {
@@ -1300,27 +1483,9 @@
             return geom;
         }
 
-        function createSolidDiskGeometry(radius, zPos, radialSegs) {
-            const positions = [0, 0, zPos];
-            const indices = [];
-            for (let s = 0; s <= radialSegs; s++) {
-                const theta = (s / radialSegs) * Math.PI * 2;
-                positions.push(radius * Math.cos(theta), radius * Math.sin(theta), zPos);
-            }
-            for (let s = 1; s <= radialSegs; s++) {
-                indices.push(0, s, s + 1);
-            }
-            const geom = new THREE.BufferGeometry();
-            geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geom.setIndex(indices);
-            geom.computeVertexNormals();
-            return geom;
-        }
-
         function createCrownAndLoopGeometry(capR, capHeight, loopDiam, baseZ, radialSegs) {
             const group = new THREE.Group();
 
-            // Corps cylindrique chanfreiné de la couronne fixe
             const cylPts = [
                 new THREE.Vector2(0.01, baseZ),
                 new THREE.Vector2(capR, baseZ),
@@ -1331,7 +1496,7 @@
             const cylGeom = new THREE.LatheGeometry(cylPts, radialSegs);
             cylGeom.rotateX(Math.PI / 2);
             group.add(new THREE.Mesh(cylGeom));
-            // Anneau torique supérieur vertical
+
             const tubeR = Math.max(1.1, loopDiam * 0.16);
             const ringR = Math.max(2.5, loopDiam / 2 - tubeR);
             const torusGeom = new THREE.TorusGeometry(ringR, tubeR, 18, Math.max(24, radialSegs));
@@ -1392,7 +1557,6 @@
                 }
             }
 
-            // Fermeture disque inférieur et disque interne
             const botCenter = positions.length / 3;
             positions.push(0, 0, baseZ - 0.8);
             for (let s = 0; s < radialSegs; s++) indices.push(botCenter, s + 1, s);
@@ -1424,7 +1588,6 @@
             const steps = Math.max(20, Math.round(bossH * 6));
             const nodes = [];
 
-            // Profil extérieur montant
             nodes.push({ z: baseZ, rType: 'fixed', rVal: capR });
             nodes.push({ z: baseZ + totalH * 0.76, rType: 'fixed', rVal: capR });
             nodes.push({ z: baseZ + totalH, rType: 'fixed', rVal: capR * 0.82 });
@@ -1432,7 +1595,6 @@
 
             const outerNodesCount = nodes.length;
 
-            // Cavité taraudée intérieure (de l'ouverture basse z=baseZ jusqu'au plafond interne z=baseZ+bossH+0.35)
             const cavityCeilingZ = baseZ + bossH + 0.35;
             nodes.push({ z: baseZ, rType: 'fixed', rVal: femaleMinR + 0.35 });
             nodes.push({ z: baseZ + threadStart, rType: 'fixed', rVal: femaleMinR });
@@ -1459,7 +1621,6 @@
                 }
             }
 
-            // Enveloppe extérieure
             for (let p = 0; p < outerNodesCount - 1; p++) {
                 for (let s = 0; s < radialSegs; s++) {
                     const a = p * stride + s;
@@ -1471,7 +1632,6 @@
                 }
             }
 
-            // Couronne annulaire inférieure (entre r=capR et r=femaleMinR+0.35 à z=baseZ)
             for (let s = 0; s < radialSegs; s++) {
                 const outA = s;
                 const outB = s + 1;
@@ -1481,7 +1641,6 @@
                 indices.push(outA, inA, inB);
             }
 
-            // Enveloppe intérieure taraudée (normales orientées vers l'axe)
             for (let p = outerNodesCount; p < nodes.length - 1; p++) {
                 for (let s = 0; s < radialSegs; s++) {
                     const a = p * stride + s;
@@ -1493,7 +1652,6 @@
                 }
             }
 
-            // Fermeture disque supérieur plein (z = baseZ + totalH)
             const topCenter = positions.length / 3;
             positions.push(0, 0, baseZ + totalH);
             const topRingStart = (outerNodesCount - 1) * stride;
@@ -1501,7 +1659,6 @@
                 indices.push(topCenter, topRingStart + s, topRingStart + s + 1);
             }
 
-            // Fermeture plafond de la cavité taraudée (z = cavityCeilingZ)
             const cavCenter = positions.length / 3;
             positions.push(0, 0, cavityCeilingZ);
             const cavRingStart = (nodes.length - 1) * stride;
@@ -1514,7 +1671,7 @@
             capGeom.setIndex(indices);
             capGeom.computeVertexNormals();
             group.add(new THREE.Mesh(capGeom));
-            // Anneau torique vertical posé sur le sommet plein
+
             const tubeR = Math.max(1.1, loopDiam * 0.16);
             const ringR = Math.max(2.5, loopDiam / 2 - tubeR);
             const torusGeom = new THREE.TorusGeometry(ringR, tubeR, 18, Math.max(24, radialSegs));
@@ -1540,7 +1697,6 @@
             const capR = Math.min(diameter * 0.35, capDiam / 2);
 
             const zBotSphere = Math.sqrt(Math.max(1, outerR * outerR - flatBaseR * flatBaseR));
-            const zTopSphere = Math.sqrt(Math.max(1, outerR * outerR - capR * capR));
             const splitZ = zBotSphere + icicleDrop;
             const splitT = Math.max(0.15, Math.min(0.85, splitZ / Math.max(1, bodyHeight)));
 
@@ -1575,7 +1731,6 @@
                 return 0;
             }
 
-            // Paramètres géométriques du filetage central
             const equatorInnerR = Math.max(6, outerR - wall);
             const maleOuterPeakR = equatorInnerR - snapClearance;
             const maleRootR = Math.max(5, maleOuterPeakR - threadDepth);
@@ -1593,7 +1748,7 @@
             });
 
             const matProps = {
-                roughness: 0.34,
+                roughness: 0.32,
                 metalness: 0.06,
                 wireframe,
                 clippingPlanes: isSectionCut ? [clipPlane] : [],
@@ -1617,11 +1772,9 @@
             const topGroup = new THREE.Group();
             const topSteps = Math.max(48, Math.floor(verticalSegs * (1 - splitT) * 1.6));
             const femaleMinR = maleRootR + snapClearance;
-            const femaleMaxR = femaleMinR + threadDepth;
             const femaleCavityH = neckTotalH + 0.6;
 
             const topNodes = [];
-            // Échantillonnage resserré vers le sommet (courbe sinusoïdale) pour un arrondi sphérique parfait
             for (let i = 0; i <= topSteps; i++) {
                 const s = i / topSteps;
                 const easedS = Math.sin((s * Math.PI) / 2);
@@ -1629,12 +1782,10 @@
                 const t = z / Math.max(1, bodyHeight);
                 topNodes.push({ z, rType: 'outer', t });
             }
-            // Fermeture supérieure
             topNodes.push({ z: bodyHeight, rType: 'fixed', rVal: 0.35 });
 
             const outerTopCount = topNodes.length;
 
-            // Cavité intérieure taraudée + dôme interne
             const threadSteps = Math.max(28, Math.round(threadZoneH * 5));
             const innerCavityTopZ = splitZ + femaleCavityH;
             topNodes.push({ z: splitZ, rType: 'fixed', rVal: femaleMinR + 0.35 });
@@ -1645,7 +1796,6 @@
             }
             topNodes.push({ z: innerCavityTopZ, rType: 'fixed', rVal: femaleMinR });
 
-            // Rejoint la paroi interne de la coque uniquement là où le rayon intérieur reste strictement inférieur au rayon extérieur
             const innerCeilingZ = Math.max(innerCavityTopZ, bodyHeight - wall);
             for (let i = 0; i <= topSteps; i++) {
                 const s = i / topSteps;
@@ -1688,7 +1838,6 @@
                 }
             }
 
-            // Enveloppe extérieure haute
             for (let p = 0; p < outerTopCount - 1; p++) {
                 for (let s = 0; s < radialSegs; s++) {
                     const a = p * stride + s;
@@ -1700,7 +1849,6 @@
                 }
             }
 
-            // Couronne annulaire équatoriale (entre paroi ext splitZ et entrée taraudage)
             for (let s = 0; s < radialSegs; s++) {
                 const outA = s;
                 const outB = s + 1;
@@ -1710,7 +1858,6 @@
                 topIdx.push(outA, inA, inB);
             }
 
-            // Enveloppe intérieure haute (normales vers l'intérieur)
             for (let p = outerTopCount; p < topNodes.length - 1; p++) {
                 for (let s = 0; s < radialSegs; s++) {
                     const a = p * stride + s;
@@ -1722,7 +1869,6 @@
                 }
             }
 
-            // Fermeture disque sommet et plafond interne
             const topCapCenter = topPos.length / 3;
             topPos.push(0, 0, bodyHeight);
             const topOuterLast = (outerTopCount - 1) * stride;
@@ -1790,7 +1936,6 @@
             const { outerR, bodyHeight, splitZ, capR, icicleDrop } = cachedParts;
 
             if (state.viewMode === 'preview') {
-                // Orientation verticale (axe Z du maillage -> axe Y de la scène)
                 bottomPartGroup.rotation.set(-Math.PI / 2, 0, 0);
                 bottomPartGroup.position.set(0, 0, 0);
 
@@ -1804,11 +1949,9 @@
                     crownPartGroup.position.set(0, crownOffset, 0);
                 }
             } else {
-                // MODE PLATEAU 3D : toutes les pièces posées à plat sur y = 0 sans support
                 const sep = outerR + 10;
 
                 if (icicleDrop > 0.5) {
-                    // Avec pointe glaçon : on retourne la partie basse (face filetée vers le plateau)
                     bottomPartGroup.rotation.set(Math.PI / 2, 0, 0);
                     bottomPartGroup.position.set(-sep, splitZ, 0);
                 } else {
@@ -1816,7 +1959,6 @@
                     bottomPartGroup.position.set(-sep, 0, 0);
                 }
 
-                // Partie haute retournée (sommet plat sur y = 0, ouverture filetée vers le haut)
                 topPartGroup.rotation.set(Math.PI / 2, 0, 0);
                 topPartGroup.position.set(sep, bodyHeight, 0);
 
@@ -1843,7 +1985,7 @@
                 threadTurns: parseFloat(document.getElementById('inp-thread-turns').value) || 1.5,
                 threadPitch: parseFloat(document.getElementById('inp-thread-pitch').value) || 3.6,
                 threadDepth: parseFloat(document.getElementById('inp-thread-depth').value) || 1.2,
-                snapClearance: parseFloat(document.getElementById('inp-snap-clearance').value) || 0.35,
+                snapClearance: parseFloat(document.getElementById('inp-snap-clearance').value) || 0.50,
                 capDiam: parseFloat(document.getElementById('inp-cap-diam').value) || 18,
                 capHeight: parseFloat(document.getElementById('inp-cap-height').value) || 8,
                 loopSize: parseFloat(document.getElementById('inp-loop-size').value) || 10,
@@ -1852,6 +1994,11 @@
                 isSectionCut: state.isSectionCut,
                 screwCrown: state.screwCrown
             };
+
+            // Mise à jour des pastilles de couleur sur les boutons d'exportation
+            document.getElementById('dot-bot').style.background = params.colorBot;
+            document.getElementById('dot-top').style.background = params.colorTop;
+            document.getElementById('dot-crown').style.background = params.capColor;
 
             while (ornamentGroup.children.length > 0) {
                 const child = ornamentGroup.children[0];
@@ -1876,7 +2023,6 @@
             applyViewLayout();
             updateCutawayPlane();
 
-            // Statistiques triangles, poids PLA et durée estimée
             let triCount = 0;
             ornamentGroup.traverse(c => {
                 if (c.isMesh && c.geometry) {
@@ -1893,23 +2039,18 @@
             const hrs = Math.floor(printMin / 60);
             const mins = printMin % 60;
 
-            document.getElementById('est-weight').innerHTML = `<span>~${weightG} g PLA</span>`;
-            document.getElementById('est-time').innerHTML = `<span>${hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`}</span>`;
+            document.getElementById('est-weight').textContent = `~${weightG} g PLA`;
+            document.getElementById('est-time').textContent = hrs > 0 ? `${hrs} h ${mins} min` : `${mins} min`;
         }
 
         // ==========================================
-        // 7. INTERFACE UTILISATEUR
+        // 7. INTERFACE UTILISATEUR & CONTRÔLES
         // ==========================================
         function syncSplitButtons() {
-            const activeCls = 'py-1.5 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition';
-            const inactiveCls = 'py-1.5 rounded-full transition text-slate-700 dark:text-slate-200';
-            const activeClipCls = 'py-1 rounded-full bg-gradient-to-b from-sky-400 to-teal-500 text-slate-950 shadow-sm transition';
-            const inactiveClipCls = 'py-1 rounded-full transition text-slate-700 dark:text-slate-200';
-
-            document.getElementById('btn-split-closed').className = !state.splitExploded ? activeCls : inactiveCls;
-            document.getElementById('btn-split-exploded').className = state.splitExploded ? activeCls : inactiveCls;
-            document.getElementById('btn-clip-closed').className = !state.splitExploded ? activeClipCls : inactiveClipCls;
-            document.getElementById('btn-clip-exploded').className = state.splitExploded ? activeClipCls : inactiveClipCls;
+            document.getElementById('btn-split-closed').setAttribute('aria-selected', String(!state.splitExploded));
+            document.getElementById('btn-split-exploded').setAttribute('aria-selected', String(state.splitExploded));
+            document.getElementById('btn-clip-closed').setAttribute('aria-selected', String(!state.splitExploded));
+            document.getElementById('btn-clip-exploded').setAttribute('aria-selected', String(state.splitExploded));
         }
 
         function refreshValueLabels() {
@@ -1928,6 +2069,45 @@
             document.getElementById('val-cap-height').textContent = `${(+document.getElementById('inp-cap-height').value).toFixed(1)} mm`;
             document.getElementById('val-loop-size').textContent = `${(+document.getElementById('inp-loop-size').value).toFixed(1)} mm`;
             document.getElementById('val-wall').textContent = `${(+document.getElementById('inp-wall').value).toFixed(1)} mm`;
+        }
+
+        function resetAllParameters() {
+            const d = 72, fb = 20, cd = 18, drop = 0;
+            document.getElementById('inp-diameter').value = d;
+            document.getElementById('inp-flat-base').value = fb;
+            document.getElementById('inp-icicle-drop').value = drop;
+            document.getElementById('inp-height').value = getSphericalBodyHeight(d, fb, cd, drop);
+            document.getElementById('inp-tex-type').value = 'smooth';
+            document.getElementById('tex-params-wrap').classList.add('hidden');
+            document.getElementById('tex-twist-wrap').classList.add('hidden');
+            document.getElementById('inp-tex-count').value = 18;
+            document.getElementById('inp-tex-depth').value = 1.2;
+            document.getElementById('inp-tex-twist').value = 180;
+            document.getElementById('inp-color-bot').value = '#e11d48';
+            document.getElementById('inp-color-top').value = '#e11d48';
+            document.getElementById('inp-cap-color').value = '#f59e0b';
+            document.getElementById('inp-thread-turns').value = 1.5;
+            document.getElementById('inp-thread-pitch').value = 3.6;
+            document.getElementById('inp-thread-depth').value = 1.2;
+            document.getElementById('inp-snap-clearance').value = 0.50;
+            document.getElementById('inp-cap-diam').value = cd;
+            document.getElementById('inp-cap-height').value = 8;
+            document.getElementById('inp-loop-size').value = 10;
+            document.getElementById('inp-wall').value = 2.2;
+            document.getElementById('chk-screw-crown').checked = true;
+            document.getElementById('chk-crown-exploded').checked = false;
+
+            state.screwCrown = true;
+            state.crownExploded = false;
+            state.splitExploded = false;
+            document.getElementById('crown-explode-wrap').classList.remove('hidden');
+            document.getElementById('btn-export-crown').classList.remove('hidden');
+            document.getElementById('lbl-export-plate').textContent = 'Exporter le plateau complet (.STL)';
+
+            syncSplitButtons();
+            refreshValueLabels();
+            generateModels();
+            showToast('Paramètres réinitialisés');
         }
 
         // ==========================================
@@ -2024,6 +2204,10 @@
             bottomPartGroup.traverse((child) => {
                 if (child.isMesh && child.geometry) {
                     const g = child.geometry.clone();
+                    if (cachedParts.icicleDrop > 0.5) {
+                        g.translate(0, 0, -splitZ);
+                        g.rotateX(Math.PI);
+                    }
                     g.translate(-sep, 0, 0);
                     exportScene.add(new THREE.Mesh(g));
                 }
@@ -2070,8 +2254,9 @@
             btn.addEventListener('click', () => {
                 const target = document.getElementById(btn.dataset.target);
                 const arrow = btn.querySelector('.accordion-arrow');
-                target.classList.toggle('open');
-                arrow.classList.toggle('open');
+                const isOpen = target.classList.toggle('open');
+                arrow.classList.toggle('open', isOpen);
+                btn.setAttribute('aria-expanded', String(isOpen));
             });
         });
 
@@ -2110,8 +2295,8 @@
             document.getElementById('crown-explode-wrap').classList.toggle('hidden', !state.screwCrown);
             document.getElementById('btn-export-crown').classList.toggle('hidden', !state.screwCrown);
             document.getElementById('lbl-export-plate').textContent = state.screwCrown
-                ? 'Plateau 3 parties (.STL)'
-                : 'Plateau 2 parties (.STL)';
+                ? 'Exporter le plateau complet (.STL)'
+                : 'Exporter le plateau 2 parties (.STL)';
             generateModels();
         });
 
@@ -2148,10 +2333,8 @@
 
         document.querySelectorAll('.view-mode-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                document.querySelectorAll('.view-mode-btn').forEach(b => {
-                    b.className = 'view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition';
-                });
-                btn.className = 'view-mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition';
+                document.querySelectorAll('.view-mode-btn').forEach(b => b.setAttribute('aria-selected', 'false'));
+                btn.setAttribute('aria-selected', 'true');
                 state.viewMode = btn.dataset.mode;
                 if (state.viewMode === 'plate') {
                     ornamentGroup.rotation.y = 0;
@@ -2161,6 +2344,27 @@
             });
         });
 
+        // Masquer / afficher la barre latérale (macOS Inspector Toggle)
+        document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+            const sidebar = document.getElementById('inspector-sidebar');
+            sidebar.classList.toggle('inspector-collapsed');
+            setTimeout(() => {
+                camera.aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            }, 210);
+        });
+
+        // Recentrage caméra
+        document.getElementById('btn-reset-camera').addEventListener('click', () => {
+            camera.position.copy(defaultCamPos);
+            controls.target.copy(defaultCamTarget);
+            controls.update();
+        });
+
+        document.getElementById('btn-reset-params').addEventListener('click', resetAllParameters);
+
+        document.getElementById('chk-rotate').checked = state.autoRotate;
         document.getElementById('chk-rotate').addEventListener('change', (e) => {
             state.autoRotate = e.target.checked;
         });
@@ -2176,10 +2380,14 @@
         document.getElementById('inp-clip-pos').addEventListener('input', updateCutawayPlane);
         document.getElementById('inp-clip-rot').addEventListener('input', updateCutawayPlane);
 
+        // Modales accessibles (Clic extérieur & touche Échap)
         const prefsModal = document.getElementById('prefs-modal');
+        const helpModal = document.getElementById('help-modal');
+
         document.getElementById('btn-prefs').addEventListener('click', () => prefsModal.classList.remove('hidden'));
         document.getElementById('btn-close-prefs').addEventListener('click', () => prefsModal.classList.add('hidden'));
         document.getElementById('btn-save-prefs').addEventListener('click', () => prefsModal.classList.add('hidden'));
+        prefsModal.addEventListener('click', (e) => { if (e.target === prefsModal) prefsModal.classList.add('hidden'); });
 
         document.getElementById('pref-theme').addEventListener('change', (e) => {
             state.theme = e.target.value;
@@ -2190,10 +2398,17 @@
             rebuildBuildPlateGrid();
         });
 
-        const helpModal = document.getElementById('help-modal');
         document.getElementById('btn-help').addEventListener('click', () => helpModal.classList.remove('hidden'));
         document.getElementById('btn-close-help').addEventListener('click', () => helpModal.classList.add('hidden'));
         document.getElementById('btn-close-help-bottom').addEventListener('click', () => helpModal.classList.add('hidden'));
+        helpModal.addEventListener('click', (e) => { if (e.target === helpModal) helpModal.classList.add('hidden'); });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                prefsModal.classList.add('hidden');
+                helpModal.classList.add('hidden');
+            }
+        });
 
         document.getElementById('btn-export-bot').addEventListener('click', () => exportGroupToSTL(bottomPartGroup, 'boule_noel_partie1_bas.stl'));
         document.getElementById('btn-export-top').addEventListener('click', () => exportTopFlippedSTL('boule_noel_partie2_haut.stl'));
